@@ -207,3 +207,41 @@ grant select on public.artists, public.albums, public.tracks, public.track_sourc
 grant insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.user_library_items to authenticated;
 grant select, insert, update, delete on public.playlists, public.playlist_tracks, public.liked_tracks, public.listening_history, public.user_settings, public.shared_sessions, public.shared_session_members to authenticated;
+
+
+-- Keep playlist-track SELECT under the dedicated public/owner read policy.
+-- Restrict the owner management policy to write operations to avoid duplicate
+-- permissive SELECT policies for authenticated users.
+drop policy if exists "Playlist owners manage tracks" on public.playlist_tracks;
+create policy "Playlist owners insert tracks" on public.playlist_tracks
+  for insert to authenticated
+  with check (exists (
+    select 1 from public.playlists p
+    where p.id = playlist_id and p.owner_id = (select auth.uid())
+  ));
+create policy "Playlist owners update tracks" on public.playlist_tracks
+  for update to authenticated
+  using (exists (
+    select 1 from public.playlists p
+    where p.id = playlist_id and p.owner_id = (select auth.uid())
+  ))
+  with check (exists (
+    select 1 from public.playlists p
+    where p.id = playlist_id and p.owner_id = (select auth.uid())
+  ));
+create policy "Playlist owners delete tracks" on public.playlist_tracks
+  for delete to authenticated
+  using (exists (
+    select 1 from public.playlists p
+    where p.id = playlist_id and p.owner_id = (select auth.uid())
+  ));
+
+create index if not exists albums_artist_id_idx on public.albums(artist_id);
+create index if not exists liked_tracks_track_id_idx on public.liked_tracks(track_id);
+create index if not exists listening_history_track_id_idx on public.listening_history(track_id);
+create index if not exists playlist_tracks_track_id_idx on public.playlist_tracks(track_id);
+create index if not exists shared_session_members_user_id_idx on public.shared_session_members(user_id);
+create index if not exists shared_sessions_current_track_id_idx on public.shared_sessions(current_track_id);
+create index if not exists shared_sessions_host_id_idx on public.shared_sessions(host_id);
+create index if not exists tracks_album_id_idx on public.tracks(album_id);
+create index if not exists tracks_artist_id_idx on public.tracks(artist_id);
