@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "MUSENZY",
+    "slug": "musenzy",
+    "scheme": "musenzy",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": ["expo-router"],
+    "android": {
+      "package": "com.sanexatech.musenzy",
+      "versionCode": 1,
+      "edgeToEdgeEnabled": true
+    },
+    "experiments": { "typedRoutes": true }
+  }
+}
