@@ -27,6 +27,10 @@ create unique index if not exists tracks_identity_key_unique
 create index if not exists tracks_normalized_title_idx
   on public.tracks(normalized_title);
 
+create unique index if not exists track_sources_provider_identity_unique
+  on public.track_sources(track_id, provider, provider_track_id)
+  where provider_track_id is not null and provider_track_id <> '';
+
 create index if not exists track_sources_eligible_idx
   on public.track_sources(track_id, source_priority, is_available)
   where redistribution_allowed = true;
@@ -36,23 +40,21 @@ create index if not exists track_sources_eligible_idx
 create or replace function public.enforce_max_two_authorized_track_sources()
 returns trigger
 language plpgsql
-as $$
+set search_path = public, pg_temp
+as $
 declare
   existing_count integer;
 begin
   perform pg_advisory_xact_lock(hashtextextended(new.track_id::text, 0));
 
-  if new.redistribution_allowed then
-    select count(*) into existing_count
-    from public.track_sources
-    where track_id = new.track_id
-      and redistribution_allowed = true
-      and (tg_op = 'INSERT' or id <> new.id);
+  select count(*) into existing_count
+  from public.track_sources
+  where track_id = new.track_id
+    and (tg_op = 'INSERT' or id <> new.id);
 
-    if existing_count >= 2 then
-      raise exception 'A canonical MUSENZY track can have at most two authorized sources'
-        using errcode = '23514';
-    end if;
+  if existing_count >= 2 then
+    raise exception 'A canonical MUSENZY track can have at most two source records'
+      using errcode = '23514';
   end if;
 
   return new;
@@ -61,7 +63,7 @@ $$;
 
 drop trigger if exists track_sources_max_two_authorized on public.track_sources;
 create trigger track_sources_max_two_authorized
-before insert or update of track_id, redistribution_allowed
+before insert or update of track_id
 on public.track_sources
 for each row execute function public.enforce_max_two_authorized_track_sources();
 
