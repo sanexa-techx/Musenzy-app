@@ -27,6 +27,9 @@ const TRACKS: Track[] = [
 ];
 
 type Tab = "Home" | "Search" | "Explore" | "Library";
+const remoteLibraryKey = (item: SearchTrack) => `audius:${item.videoId || item.id || ""}`;
+const isRemoteLibraryKey = (key: string) => key.startsWith("audius:") || isRemoteLibraryKey(key);
+const remoteLibraryId = (key: string) => key.replace(/^(?:audius:|youtube:)/, "");
 export default function Home() {
   const [tab,setTab] = useState<Tab>("Home");
   const [query,setQuery] = useState("");
@@ -128,14 +131,14 @@ export default function Home() {
       if(error){ console.warn("Could not load saved library",error.message); return; }
       if(active && data) {
         setLiked(data.map(row=>row.provider_track_id));
-        setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
+        setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("audius:") || row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
       }
     })();
     const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{ if(active) {
       supabase.from("user_library_items").select("provider_track_id,track_data").then(({data,error})=>{
         if(!error && data) {
           setLiked(data.map(row=>row.provider_track_id));
-          setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
+          setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("audius:") || row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
         }
       });
     }});
@@ -154,15 +157,15 @@ export default function Home() {
     }
     const trackData=item ?? {id:key};
     setLiked(old=>wasLiked?old.filter(x=>x!==key):[...old,key]);
-    if(key.startsWith("youtube:")) {
-      setSavedRemoteTracks(old=>wasLiked?old.filter(x=>(x.videoId||x.id)!==key.slice(8)):[...old,trackData as SearchTrack]);
+    if(isRemoteLibraryKey(key)) {
+      setSavedRemoteTracks(old=>wasLiked?old.filter(x=>(x.videoId||x.id)!==remoteLibraryId(key)):[...old,trackData as SearchTrack]);
     }
     const result=wasLiked
       ? await supabase.from("user_library_items").delete().eq("provider_track_id",key).eq("user_id",user.id)
       : await supabase.from("user_library_items").upsert({user_id:user.id,provider_track_id:key,track_data:trackData},{onConflict:"user_id,provider_track_id"});
     if(result.error){
       setLiked(old=>wasLiked?[...old,key]:old.filter(x=>x!==key));
-      if(key.startsWith("youtube:")) setSavedRemoteTracks(old=>wasLiked?[...old,trackData as SearchTrack]:old.filter(x=>(x.videoId||x.id)!==key.slice(8)));
+      if(isRemoteLibraryKey(key)) setSavedRemoteTracks(old=>wasLiked?[...old,trackData as SearchTrack]:old.filter(x=>(x.videoId||x.id)!==remoteLibraryId(key)));
       Alert.alert("Library sync failed",result.error.message);
     }
   };
@@ -211,7 +214,7 @@ export default function Home() {
             <Text style={styles.playerTitle}>{activeTitle}</Text>
             <Text style={styles.playerArtist}>{activeArtist}</Text>
           </View>
-          <Pressable onPress={()=>toggleLike(remoteTrack?`youtube:${remoteTrack.videoId||remoteTrack.id}`:`demo:${track.id}`,remoteTrack||track)}><Ionicons name={liked.includes(remoteTrack?`youtube:${remoteTrack.videoId||remoteTrack.id}`:`demo:${track.id}`)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
+          <Pressable onPress={()=>toggleLike(remoteTrack?remoteLibraryKey(remoteTrack):`demo:${track.id}`,remoteTrack||track)}><Ionicons name={liked.includes(remoteTrack?remoteLibraryKey(remoteTrack):`demo:${track.id}`)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
         </View>
         <Pressable style={styles.progressTrack} onPress={(event:any)=>{if(audioStatus.duration>0){const ratio=Math.max(0,Math.min(1,event.nativeEvent.locationX/Math.max(1,width-52)));audioPlayer.seekTo(ratio*audioStatus.duration);}}}><View style={[styles.progressFill,{width:(liveProgress+"%") as DimensionValue}]}/><View style={[styles.progressDot,{left:(liveProgress+"%") as DimensionValue}]}/></Pressable>
         <View style={styles.timeRow}><Text style={styles.duration}>{formatTime(audioStatus.currentTime)}</Text><Text style={styles.duration}>{activeDuration}</Text></View>
