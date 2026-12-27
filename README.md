@@ -56,11 +56,12 @@ The mobile app invokes the `music-search` Edge Function. That function proxies r
 
 ## Known implementation gaps
 
-- The player UI is currently a prototype. There is no integrated audio playback engine, seek/progress tracking, background audio service, Android media notification, or real stream playback.
-- Search results can be displayed but are not yet connected to playback.
+- An initial expo-audio integration now resolves search-result IDs through the MUSENZY /audio/:id endpoint and provides play/pause, elapsed-time display, seeking, online-result next/previous, shuffle/repeat, and lock-screen metadata.
+- Background playback is configured through the expo-audio config plugin and audio session. Android media notification and sustained lock-screen playback still require a fresh native build and physical-device verification.
+- The stream API still depends on the legacy ytdl-core extractor. Its reliability against current YouTube delivery is unverified; direct stream resolution and actual audio playback have not yet been tested on-device.
 - Sleep timer and device selection controls are visual placeholders.
 - Demo catalogue items and recently played items are local demonstration data, not a complete server catalogue/history implementation.
 - Playlist CRUD, synchronized listening sessions, lyrics and audio-quality switching are not yet implemented end-to-end.
 - The Supabase SQL schema and Edge Function deployment/configuration must be verified against the live project before relying on backend features.
 
-The app should not be described as a complete music streaming service until these items are implemented and tested.
+The app should not be described as a complete music streaming service until the native build, live stream resolution, on-device playback/background controls, database setup and remaining features are tested.
