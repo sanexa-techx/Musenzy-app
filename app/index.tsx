@@ -80,7 +80,13 @@ export default function Home() {
     }
     rotate.stopAnimation();
   },[playing]);
-  const playRemoteTrack = async (item:SearchTrack) => {\n    const id=item.videoId||item.id; if(!id){Alert.alert("Cannot play","This result has no video ID.");return;}\n    setStreamLoading(true);\n    try { const response=await fetch("https://musenzy-api.onrender.com/audio/"+encodeURIComponent(id)); if(!response.ok) throw new Error("Stream service returned HTTP "+response.status); const payload=await response.json(); const audioUrl=payload.audioUrl||payload.url||payload.streamUrl; if(typeof audioUrl!=="string"||!(audioUrl.startsWith("http://")||audioUrl.startsWith("https://"))) throw new Error("No playable audio URL was returned."); audioPlayer.replace({uri:audioUrl}); audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"}); setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play(); } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");} finally{setStreamLoading(false);}\n  };\n  const togglePlayback=()=>{ if(remoteTrack){ if(audioStatus.playing){audioPlayer.pause();setPlaying(false);}else{audioPlayer.play();setPlaying(true);} }else{setPlaying(!playing);} };\n  const changeTrack=(index:number)=>{
+  const playRemoteTrack = async (item:SearchTrack) => {
+    const id=item.videoId||item.id; if(!id){Alert.alert("Cannot play","This result has no video ID.");return;}
+    setStreamLoading(true);
+    try { const response=await fetch("https://musenzy-api.onrender.com/audio/"+encodeURIComponent(id)); if(!response.ok) throw new Error("Stream service returned HTTP "+response.status); const payload=await response.json(); const audioUrl=payload.audioUrl||payload.url||payload.streamUrl; if(typeof audioUrl!=="string"||!(audioUrl.startsWith("http://")||audioUrl.startsWith("https://"))) throw new Error("No playable audio URL was returned."); audioPlayer.replace({uri:audioUrl}); audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"}); setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play(); } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");} finally{setStreamLoading(false);}
+  };
+  const togglePlayback=()=>{ if(remoteTrack){ if(audioStatus.playing){audioPlayer.pause();setPlaying(false);}else{audioPlayer.play();setPlaying(true);} }else{setPlaying(!playing);} };
+  const changeTrack=(index:number)=>{
     Animated.sequence([
       Animated.timing(fade,{toValue:0.35,duration:100,useNativeDriver:true}),
       Animated.timing(fade,{toValue:1,duration:300,useNativeDriver:true})
@@ -167,7 +173,7 @@ export default function Home() {
           </View>
           <Pressable onPress={()=>toggleLike(track.id)}><Ionicons name={liked.includes(track.id)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
         </View>
-        <View style={styles.progressTrack}><View style={[styles.progressFill,{width:liveProgress+"%"}]}/><View style={[styles.progressDot,{left:liveProgress+"%"}]/></View>
+        <View style={styles.progressTrack}><View style={[styles.progressFill,{width:liveProgress+"%"}]}/><View style={[styles.progressDot,{left:liveProgress+"%"}]}/></View>
         <View style={styles.timeRow}><Text style={styles.duration}>{formatTime(audioStatus.currentTime)}</Text><Text style={styles.duration}>{activeDuration}</Text></View>
         <View style={styles.controls}>
           <Pressable onPress={()=>setShuffle(!shuffle)}><Ionicons name="shuffle" color={shuffle?GREEN:"#AAB4AC"} size={23}/></Pressable>
