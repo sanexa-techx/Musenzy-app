@@ -7,6 +7,7 @@ export type SearchTrack = {
   title: string;
   artist?: string;
   thumbnail?: string;
+  thumbnailCandidates?: string[];
   duration?: number | string;
   videoId?: string;
   source?: string;
