@@ -36,7 +36,7 @@ export default function Home() {
   const [current,setCurrent] = useState(0);
   const [playing,setPlaying] = useState(false);
   const [fullPlayer,setFullPlayer] = useState(false);
-  const [liked,setLiked] = useState<string[]>(["2"]);
+  const [liked,setLiked] = useState<string[]>(["demo:2"]);
   const [progress,setProgress] = useState(28);
   const [showQueue,setShowQueue] = useState(false);
   const [remoteResults,setRemoteResults] = useState<SearchTrack[]>([]);
@@ -187,7 +187,7 @@ export default function Home() {
         <Text style={[styles.songTitle,item.id===track.id&&playing&&{color:GREEN}]} numberOfLines={1}>{item.title}</Text>
         <Text style={styles.songArtist} numberOfLines={1}>{item.artist}</Text>
       </View>
-      <Pressable hitSlop={10} onPress={()=>toggleLike(item.id)}><Ionicons name={liked.includes(item.id)?"heart":"heart-outline"} size={20} color={liked.includes(item.id)?GREEN:"#8D9990"}/></Pressable>
+      <Pressable hitSlop={10} onPress={()=>toggleLike(`demo:${item.id}`,item)}><Ionicons name={liked.includes(`demo:${item.id}`)?"heart":"heart-outline"} size={20} color={liked.includes(item.id)?GREEN:"#8D9990"}/></Pressable>
       <Text style={styles.duration}>{item.duration}</Text>
       <Pressable hitSlop={10} onPress={()=>{changeTrack(index);setFullPlayer(true);}}><Ionicons name="ellipsis-horizontal" color="#A5B0A8" size={20}/></Pressable>
     </Pressable>
