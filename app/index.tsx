@@ -97,8 +97,25 @@ export default function Home() {
     if(remoteTrack){audioPlayer.pause();audioPlayer.clearLockScreenControls();setRemoteTrack(null);}
     setCurrent((index+TRACKS.length)%TRACKS.length); setPlaying(false); setProgress(0);
   };
-  const next=()=>changeTrack(current+1);
-  const previous=()=>changeTrack(current-1);
+  const next=()=>{
+    if(remoteTrack && remoteResults.length){
+      const index=remoteResults.findIndex(item=>(item.videoId||item.id)===(remoteTrack.videoId||remoteTrack.id));
+      const target=shuffle?Math.floor(Math.random()*remoteResults.length):(index+1)%remoteResults.length;
+      playRemoteTrack(remoteResults[target]);
+      return;
+    }
+    changeTrack(current+1);
+  };
+  const previous=()=>{
+    if(remoteTrack && remoteResults.length){
+      if(audioStatus.currentTime>3){audioPlayer.seekTo(0);return;}
+      const index=remoteResults.findIndex(item=>(item.videoId||item.id)===(remoteTrack.videoId||remoteTrack.id));
+      const target=shuffle?Math.floor(Math.random()*remoteResults.length):(index-1+remoteResults.length)%remoteResults.length;
+      playRemoteTrack(remoteResults[target]);
+      return;
+    }
+    changeTrack(current-1);
+  };
   useEffect(()=>{
     let active=true;
     (async()=>{
@@ -184,7 +201,7 @@ export default function Home() {
           <Pressable onPress={previous}><Ionicons name="play-skip-back" color="#fff" size={31}/></Pressable>
           <Pressable onPress={togglePlayback} style={styles.playButton}><Ionicons name={(remoteTrack?audioStatus.playing:playing)?"pause":"play"} color="#061009" size={31}/></Pressable>
           <Pressable onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={31}/></Pressable>
-          <Pressable onPress={()=>setRepeat(!repeat)}><Ionicons name="repeat" color={repeat?GREEN:"#AAB4AC"} size={23}/></Pressable>
+          <Pressable onPress={()=>{setRepeat(!repeat);if(remoteTrack)audioPlayer.loop=!repeat;}}><Ionicons name="repeat" color={repeat?GREEN:"#AAB4AC"} size={23}/></Pressable>
         </View>
         <View style={styles.playerTools}>
           <Pressable style={styles.tool} onPress={()=>setShowQueue(!showQueue)}><Ionicons name="list" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Queue</Text></Pressable>
