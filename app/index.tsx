@@ -196,7 +196,7 @@ export default function Home() {
         <Text style={[styles.songTitle,item.id===track.id&&playing&&{color:GREEN}]} numberOfLines={1}>{item.title}</Text>
         <Text style={styles.songArtist} numberOfLines={1}>{item.artist}</Text>
       </View>
-      <Pressable hitSlop={10} onPress={()=>toggleLike(`demo:${item.id}`,item)}><Ionicons name={liked.includes(`demo:${item.id}`)?"heart":"heart-outline"} size={20} color={liked.includes(item.id)?GREEN:"#8D9990"}/></Pressable>
+      <Pressable hitSlop={10} onPress={()=>toggleLike(`demo:${item.id}`,item)}><Ionicons name={liked.includes(`demo:${item.id}`)?"heart":"heart-outline"} size={20} color={liked.includes(`demo:${item.id}`)?GREEN:"#8D9990"}/></Pressable>
       <Text style={styles.duration}>{item.duration}</Text>
       <Pressable hitSlop={10} onPress={()=>{changeTrack(index);setFullPlayer(true);}}><Ionicons name="ellipsis-horizontal" color="#A5B0A8" size={20}/></Pressable>
     </Pressable>
