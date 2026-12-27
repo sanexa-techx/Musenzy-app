@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "expo-router";
-import { Alert } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useFocusEffect } from "expo-router";
+import { Alert, BackHandler } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
 import { searchTracks, SearchTrack, MUSENZY_API_BASE_URL } from "../lib/music-api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -40,7 +40,13 @@ function RemoteArtwork({ item, size = 54 }: { item: SearchTrack; size?: number }
   return <Image source={{uri}} onError={() => setCandidateIndex((index) => index + 1)} style={{width:size,height:size,borderRadius:12,backgroundColor:"#20392A"}} resizeMode="cover"/>;
 }
 export default function Home() {
-  const [tab,setTab] = useState<Tab>("Home");
+  const [tab,setTabState] = useState<Tab>("Home");
+  const tabHistory = useRef<Tab[]>([]);
+  const navigateTab = (nextTab: Tab) => {
+    if (nextTab === tab) return;
+    tabHistory.current.push(tab);
+    setTabState(nextTab);
+  };
   const [query,setQuery] = useState("");
   const [current,setCurrent] = useState(0);
   const [playing,setPlaying] = useState(false);
@@ -68,6 +74,19 @@ export default function Home() {
   const activeDuration = audioStatus.duration > 0 ? formatTime(audioStatus.duration) : track.duration;
   const liveProgress = audioStatus.duration > 0 ? Math.min(100,audioStatus.currentTime/audioStatus.duration*100) : progress;
   const filtered = useMemo(()=>TRACKS.filter(t=>(t.title+" "+t.artist+" "+t.album).toLowerCase().includes(query.toLowerCase())),[query]);
+
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (showQueue) { setShowQueue(false); return true; }
+      if (fullPlayer) { setFullPlayer(false); return true; }
+      if (query.trim()) { setQuery(""); return true; }
+      const previousTab = tabHistory.current.pop();
+      if (previousTab) { setTabState(previousTab); return true; }
+      if (router.canGoBack()) { router.back(); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [showQueue, fullPlayer, query, router]));
 
   useEffect(()=>{
     setAudioModeAsync({playsInSilentMode:true,shouldPlayInBackground:true,interruptionMode:"doNotMix"}).catch(error=>console.warn("Audio session setup failed",error));
@@ -99,6 +118,11 @@ export default function Home() {
   },[playing]);
   const playRemoteTrack = async (item:SearchTrack) => {
     const id=item.videoId||item.id; if(!id){Alert.alert("Cannot play","This result has no video ID.");return;}
+    if (String(item.source || "").toLowerCase() === "youtube" || String(id).startsWith("yt:")) {
+      const videoId = String(id).replace(/^yt:/, "");
+      router.push({ pathname: "/youtube-player", params: { videoId, title: item.title, artist: item.artist || "YouTube" } });
+      return;
+    }
     setStreamLoading(true);
     try { const streamUrl=`${MUSENZY_API_BASE_URL}/stream/${encodeURIComponent(id)}`; audioPlayer.replace({uri:streamUrl}); audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"}); setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play(); } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");} finally{setStreamLoading(false);}
   };
@@ -261,14 +285,14 @@ export default function Home() {
           <Text style={styles.heroLabel}>THE MUSENZY EDIT</Text>
           <Text style={styles.heroTitle}>Find your{ "\n" }frequency.</Text>
           <Text style={styles.heroSub}>A little discovery. A lot of feeling.</Text>
-          <Pressable style={styles.heroButton} onPress={()=>setTab("Explore")}><Text style={styles.heroButtonText}>Explore your sound</Text><Ionicons name="arrow-forward" color="#071009" size={16}/></Pressable>
+          <Pressable style={styles.heroButton} onPress={()=>navigateTab("Explore")}><Text style={styles.heroButtonText}>Explore your sound</Text><Ionicons name="arrow-forward" color="#071009" size={16}/></Pressable>
           <View style={styles.heroWave}><Ionicons name="pulse" size={100} color="#1ED76025"/></View>
         </LinearGradient>
-        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>MADE FOR YOUR MOOD</Text><Text style={styles.seeAll} onPress={()=>setTab("Explore")}>VIEW ALL</Text></View>
+        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>MADE FOR YOUR MOOD</Text><Text style={styles.seeAll} onPress={()=>navigateTab("Explore")}>VIEW ALL</Text></View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:11,paddingBottom:5}}>
-          {[["Afterglow","#6B4550","heart"],["Blue hour","#365E65","moon"],["Deep focus","#3D4C69","headset"],["Unwind","#53634A","leaf"]].map(([name,color,icon])=><Pressable key={name} onPress={()=>setTab("Explore")} style={[styles.moodCard,{backgroundColor:color}]}><Ionicons name={icon as any} color="#fff" size={21}/><Text style={styles.moodName}>{name}</Text><Text style={styles.moodCaption}>A curated feeling</Text></Pressable>)}
+          {[["Afterglow","#6B4550","heart"],["Blue hour","#365E65","moon"],["Deep focus","#3D4C69","headset"],["Unwind","#53634A","leaf"]].map(([name,color,icon])=><Pressable key={name} onPress={()=>navigateTab("Explore")} style={[styles.moodCard,{backgroundColor:color}]}><Ionicons name={icon as any} color="#fff" size={21}/><Text style={styles.moodName}>{name}</Text><Text style={styles.moodCaption}>A curated feeling</Text></Pressable>)}
         </ScrollView>
-        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>YOUR DAILY ROTATION</Text><Text style={styles.seeAll} onPress={()=>setTab("Search")}>SEE ALL</Text></View>
+        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>YOUR DAILY ROTATION</Text><Text style={styles.seeAll} onPress={()=>navigateTab("Search")}>SEE ALL</Text></View>
         {TRACKS.slice(0,4).map((item,index)=><SongRow key={item.id} item={item} index={index}/>)}
         <View style={{height:24}}/>
       </ScrollView>}
@@ -312,7 +336,7 @@ export default function Home() {
           <View style={styles.miniProgress}><View style={[styles.miniProgressFill,{width:(liveProgress+"%") as DimensionValue}]}/></View>
         </Pressable>
         <View style={styles.tabBar}>
-          {(["Home","Search","Explore","Library"] as Tab[]).map((name)=><Pressable key={name} style={styles.tab} onPress={()=>setTab(name)}><Ionicons name={({Home:"home",Search:"search",Explore:"compass",Library:"library"} as any)[name]} size={21} color={tab===name?GREEN:"#78847B"}/><Text style={[styles.tabText,tab===name&&{color:GREEN}]}>{name}</Text></Pressable>)}
+          {(["Home","Search","Explore","Library"] as Tab[]).map((name)=><Pressable key={name} style={styles.tab} onPress={()=>navigateTab(name)}><Ionicons name={({Home:"home",Search:"search",Explore:"compass",Library:"library"} as any)[name]} size={21} color={tab===name?GREEN:"#78847B"}/><Text style={[styles.tabText,tab===name&&{color:GREEN}]}>{name}</Text></Pressable>)}
         </View>
       </View>
     </SafeAreaView>
