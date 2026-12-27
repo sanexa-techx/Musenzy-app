@@ -1,0 +1,272 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions,
+  Animated, Easing, StatusBar, ImageBackground
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+
+const { width, height } = Dimensions.get("window");
+const GREEN = "#1ED760";
+const BG = "#080B09";
+type Track = { id: string; title: string; artist: string; album: string; duration: string; colors: [string,string,string]; art: string; tag: string };
+const TRACKS: Track[] = [
+  { id:"1", title:"Husn", artist:"Anuv Jain", album:"Guitar & Dreams", duration:"3:37", colors:["#9C6C58","#382B37","#171D27"], art:"https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=900", tag:"INDIE LOVE" },
+  { id:"2", title:"Heeriye", artist:"Jasleen Royal, Arijit Singh", album:"Romantic Hits", duration:"3:14", colors:["#547E76","#1C3435","#101B20"], art:"https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900", tag:"DREAM POP" },
+  { id:"3", title:"Apna Bana Le", artist:"Arijit Singh", album:"Bhediya", duration:"4:21", colors:["#8872A6","#3A3156","#17182C"], art:"https://images.unsplash.com/photo-1519681393784-d120267933ba?w=900", tag:"ROMANTIC" },
+  { id:"4", title:"Kesariya", artist:"Arijit Singh", album:"Brahmastra", duration:"4:28", colors:["#BA8050","#5B3A2B","#211A1C"], art:"https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=900", tag:"BOLLYWOOD" },
+  { id:"5", title:"O Maahi", artist:"Arijit Singh", album:"Dunki", duration:"3:53", colors:["#6686A3","#2B4059","#151F30"], art:"https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900", tag:"SLOW BURN" }
+];
+
+type Tab = "Home" | "Search" | "Explore" | "Library";
+export default function Home() {
+  const [tab,setTab] = useState<Tab>("Home");
+  const [query,setQuery] = useState("");
+  const [current,setCurrent] = useState(0);
+  const [playing,setPlaying] = useState(false);
+  const [fullPlayer,setFullPlayer] = useState(false);
+  const [liked,setLiked] = useState<string[]>(["2"]);
+  const [progress,setProgress] = useState(28);
+  const [showQueue,setShowQueue] = useState(false);
+  const [shuffle,setShuffle] = useState(false);
+  const [repeat,setRepeat] = useState(false);
+  const fade = useRef(new Animated.Value(1)).current;
+  const lift = useRef(new Animated.Value(16)).current;
+  const rotate = useRef(new Animated.Value(0)).current;
+  const track = TRACKS[current];
+  const filtered = useMemo(()=>TRACKS.filter(t=>(t.title+" "+t.artist+" "+t.album).toLowerCase().includes(query.toLowerCase())),[query]);
+
+  useEffect(()=>{
+    Animated.parallel([
+      Animated.timing(fade,{toValue:1,duration:420,easing:Easing.out(Easing.cubic),useNativeDriver:true}),
+      Animated.spring(lift,{toValue:0,damping:18,stiffness:110,useNativeDriver:true})
+    ]).start();
+  },[tab,fullPlayer]);
+  useEffect(()=>{
+    if(playing){
+      const loop=Animated.loop(Animated.timing(rotate,{toValue:1,duration:18000,easing:Easing.linear,useNativeDriver:true}));
+      loop.start(); return ()=>loop.stop();
+    }
+    rotate.stopAnimation();
+  },[playing]);
+  const changeTrack=(index:number)=>{
+    Animated.sequence([
+      Animated.timing(fade,{toValue:0.35,duration:100,useNativeDriver:true}),
+      Animated.timing(fade,{toValue:1,duration:300,useNativeDriver:true})
+    ]).start();
+    setCurrent((index+TRACKS.length)%TRACKS.length); setPlaying(true); setProgress(0);
+  };
+  const next=()=>changeTrack(current+1);
+  const previous=()=>changeTrack(current-1);
+  const toggleLike=(id:string)=>setLiked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+  const artwork=(size:number)=>(
+    <LinearGradient colors={track.colors} style={[styles.artwork,{width:size,height:size}]}>
+      <View style={styles.artGlow}/>
+      <View style={styles.artCenter}>
+        <Ionicons name="musical-notes" color="#FFFFFFD9" size={size*.23}/>
+        <Text style={[styles.artWordmark,{fontSize:size*.075}]}>MUSENZY</Text>
+        <Text style={[styles.artTag,{fontSize:size*.027}]}>{track.tag}</Text>
+      </View>
+      <View style={styles.artBottom}><Text style={[styles.artSmall,{fontSize:size*.025}]}>MUSIC FOR THE MOMENT</Text></View>
+    </LinearGradient>
+  );
+  const SongRow=({item,index}:{item:Track,index:number})=>(
+    <Pressable style={styles.songRow} onPress={()=>{changeTrack(index);setFullPlayer(true);}}>
+      {artwork(54)}
+      <View style={{flex:1}}>
+        <Text style={[styles.songTitle,item.id===track.id&&playing&&{color:GREEN}]} numberOfLines={1}>{item.title}</Text>
+        <Text style={styles.songArtist} numberOfLines={1}>{item.artist}</Text>
+      </View>
+      <Pressable hitSlop={10} onPress={()=>toggleLike(item.id)}><Ionicons name={liked.includes(item.id)?"heart":"heart-outline"} size={20} color={liked.includes(item.id)?GREEN:"#8D9990"}/></Pressable>
+      <Text style={styles.duration}>{item.duration}</Text>
+      <Pressable hitSlop={10} onPress={()=>{changeTrack(index);setFullPlayer(true);}}><Ionicons name="ellipsis-horizontal" color="#A5B0A8" size={20}/></Pressable>
+    </Pressable>
+  );
+
+  if(fullPlayer) return (
+    <SafeAreaView style={styles.safe}>
+      <LinearGradient colors={[track.colors[0]+"88","#101713",BG]} style={StyleSheet.absoluteFill}/>
+      <View style={styles.playerHeader}>
+        <Pressable onPress={()=>setFullPlayer(false)} style={styles.roundButton}><Ionicons name="chevron-down" color="#fff" size={24}/></Pressable>
+        <View style={{alignItems:"center"}}><Text style={styles.playerEyebrow}>NOW PLAYING</Text><Text style={styles.playerContext}>From • {track.album}</Text></View>
+        <Pressable onPress={()=>setShowQueue(!showQueue)} style={styles.roundButton}><Ionicons name="list" color="#fff" size={23}/></Pressable>
+      </View>
+      <ScrollView contentContainerStyle={styles.playerContent} showsVerticalScrollIndicator={false}>
+        <Animated.View style={{opacity:fade,transform:[{scale:fade.interpolate({inputRange:[0,1],outputRange:[.96,1]})}]}}>
+          <View style={styles.vinylFrame}>
+            <Animated.View style={{transform:[{rotate:rotate.interpolate({inputRange:[0,1],outputRange:["0deg","360deg"]})}]}}>
+              {artwork(Math.min(width-64,390))}
+            </Animated.View>
+          </View>
+        </Animated.View>
+        <View style={styles.playerSongInfo}>
+          <View style={{flex:1}}>
+            <Text style={styles.playerTitle}>{track.title}</Text>
+            <Text style={styles.playerArtist}>{track.artist}</Text>
+          </View>
+          <Pressable onPress={()=>toggleLike(track.id)}><Ionicons name={liked.includes(track.id)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
+        </View>
+        <View style={styles.progressTrack}><View style={[styles.progressFill,{width:progress+"%"}]}/><View style={[styles.progressDot,{left:progress+"%"}]}/></View>
+        <View style={styles.timeRow}><Text style={styles.duration}>1:04</Text><Text style={styles.duration}>{track.duration}</Text></View>
+        <View style={styles.controls}>
+          <Pressable onPress={()=>setShuffle(!shuffle)}><Ionicons name="shuffle" color={shuffle?GREEN:"#AAB4AC"} size={23}/></Pressable>
+          <Pressable onPress={previous}><Ionicons name="play-skip-back" color="#fff" size={31}/></Pressable>
+          <Pressable onPress={()=>setPlaying(!playing)} style={styles.playButton}><Ionicons name={playing?"pause":"play"} color="#061009" size={31}/></Pressable>
+          <Pressable onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={31}/></Pressable>
+          <Pressable onPress={()=>setRepeat(!repeat)}><Ionicons name="repeat" color={repeat?GREEN:"#AAB4AC"} size={23}/></Pressable>
+        </View>
+        <View style={styles.playerTools}>
+          <Pressable style={styles.tool} onPress={()=>setShowQueue(!showQueue)}><Ionicons name="list" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Queue</Text></Pressable>
+          <Pressable style={styles.tool}><Ionicons name="phone-portrait-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Devices</Text></Pressable>
+          <Pressable style={styles.tool}><Ionicons name="timer-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Sleep timer</Text></Pressable>
+        </View>
+        {showQueue&&<View style={styles.queuePanel}><Text style={styles.sectionTitle}>UP NEXT</Text>{TRACKS.map((t,i)=><Pressable key={t.id} onPress={()=>changeTrack(i)} style={styles.queueRow}><Text style={styles.queueIndex}>{i+1}</Text><View style={{flex:1}}><Text style={styles.songTitle}>{t.title}</Text><Text style={styles.songArtist}>{t.artist}</Text></View><Ionicons name="play-outline" color={GREEN}/></Pressable>)}</View>}
+      </ScrollView>
+    </SafeAreaView>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.topBar}>
+        <View style={styles.brandIcon}><Ionicons name="pulse" size={21} color="#061009"/></View>
+        <Text style={styles.brand}>MUSENZY</Text>
+        <View style={{flex:1}}/>
+        <Pressable style={styles.topIcon}><Ionicons name="notifications-outline" size={22} color="#EAF0EB"/></Pressable>
+        <View style={styles.avatar}><Text style={styles.avatarText}>S</Text></View>
+      </View>
+      <Animated.View style={{flex:1,opacity:fade,transform:[{translateY:lift}]}}>
+      {tab==="Home"&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.greeting}><Text style={styles.greetingSmall}>SUNDAY, YOUR SOUNDTRACK AWAITS</Text><Text style={styles.heading}>Good evening.</Text></View>
+        <LinearGradient colors={["#1C3B28","#10251A","#101A14"]} style={styles.hero}>
+          <View style={styles.heroGlow}/>
+          <Text style={styles.heroLabel}>THE MUSENZY EDIT</Text>
+          <Text style={styles.heroTitle}>Find your{ "\n" }frequency.</Text>
+          <Text style={styles.heroSub}>A little discovery. A lot of feeling.</Text>
+          <Pressable style={styles.heroButton} onPress={()=>setTab("Explore")}><Text style={styles.heroButtonText}>Explore your sound</Text><Ionicons name="arrow-forward" color="#071009" size={16}/></Pressable>
+          <View style={styles.heroWave}><Ionicons name="pulse" size={100} color="#1ED76025"/></View>
+        </LinearGradient>
+        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>MADE FOR YOUR MOOD</Text><Text style={styles.seeAll} onPress={()=>setTab("Explore")}>VIEW ALL</Text></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:11,paddingBottom:5}}>
+          {[["Afterglow","#6B4550","heart"],["Blue hour","#365E65","moon"],["Deep focus","#3D4C69","headset"],["Unwind","#53634A","leaf"]].map(([name,color,icon])=><Pressable key={name} onPress={()=>setTab("Explore")} style={[styles.moodCard,{backgroundColor:color}]}><Ionicons name={icon as any} color="#fff" size={21}/><Text style={styles.moodName}>{name}</Text><Text style={styles.moodCaption}>A curated feeling</Text></Pressable>)}
+        </ScrollView>
+        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>YOUR DAILY ROTATION</Text><Text style={styles.seeAll} onPress={()=>setTab("Search")}>SEE ALL</Text></View>
+        {TRACKS.slice(0,4).map((item,index)=><SongRow key={item.id} item={item} index={index}/>)}
+        <View style={{height:24}}/>
+      </ScrollView>}
+      {tab==="Search"&&<ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.heading}>Search</Text><Text style={styles.subheading}>Find the feeling you're looking for.</Text>
+        <View style={styles.searchBox}><Ionicons name="search" size={20} color="#99A69C"/><TextInput value={query} onChangeText={setQuery} placeholder="Songs, artists, albums..." placeholderTextColor="#78847B" style={styles.searchInput}/>{!!query&&<Pressable onPress={()=>setQuery("")}><Ionicons name="close-circle" color="#8C988F" size={19}/></Pressable>}</View>
+        <Text style={styles.sectionTitle}>{query?"MATCHING TRACKS":"TRENDING SEARCHES"}</Text>
+        {filtered.map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
+        {!filtered.length&&<Text style={styles.empty}>No tracks found in this demo catalogue.</Text>}
+      </ScrollView>}
+      {tab==="Explore"&&<ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.heading}>Explore</Text><Text style={styles.subheading}>Curated for every version of you.</Text>
+        <LinearGradient colors={["#62444C","#322B3B"]} style={styles.exploreFeature}><Text style={styles.heroLabel}>EDITOR'S PICK</Text><Text style={styles.exploreTitle}>The art of{ "\n" }falling in love.</Text><Text style={styles.heroSub}>A collection for the soft-hearted.</Text><Pressable onPress={()=>{changeTrack(1);setFullPlayer(true)}}><Text style={styles.seeAll}>LISTEN NOW ↗</Text></Pressable></LinearGradient>
+        {["Romance, reimagined","Indie discoveries","Late-night atmosphere","The new classics"].map((x,i)=><Pressable key={x} onPress={()=>{changeTrack(i);setFullPlayer(true)}} style={styles.exploreRow}><View style={[styles.exploreThumb,{backgroundColor:TRACKS[i].colors[0]}]}><Ionicons name={["heart","sparkles","moon","radio"][i] as any} color="#fff" size={22}/></View><View style={{flex:1}}><Text style={styles.songTitle}>{x}</Text><Text style={styles.songArtist}>A MUSENZY COLLECTION</Text></View><Ionicons name="chevron-forward" color="#A0AAA2"/></Pressable>)}
+      </ScrollView>}
+      {tab==="Library"&&<ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.heading}>Your Library</Text><Text style={styles.subheading}>Everything you want to come back to.</Text>
+        <Pressable style={styles.likedCard} onPress={()=>{if(liked.length){changeTrack(TRACKS.findIndex(t=>t.id===liked[0]));setFullPlayer(true)}}}><LinearGradient colors={["#1ED760","#0E7D43"]} style={styles.likedArt}><Ionicons name="heart" color="#071009" size={34}/></LinearGradient><View style={{flex:1}}><Text style={styles.likedTitle}>Liked Songs</Text><Text style={styles.songArtist}>{liked.length} tracks saved</Text></View><Ionicons name="play-circle" color={GREEN} size={32}/></Pressable>
+        <Text style={styles.sectionTitle}>YOUR COLLECTION</Text>
+        {TRACKS.filter(t=>liked.includes(t.id)).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
+        <Text style={[styles.sectionTitle,{marginTop:24}]}>RECENTLY PLAYED</Text>
+        {TRACKS.slice(0,3).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
+      </ScrollView>}
+      </Animated.View>
+      <View style={styles.bottomArea}>
+        <Pressable style={styles.miniPlayer} onPress={()=>setFullPlayer(true)}>
+          {artwork(43)}
+          <View style={{flex:1}}><Text style={styles.miniTitle} numberOfLines={1}>{track.title}</Text><Text style={styles.miniArtist} numberOfLines={1}>{track.artist}</Text></View>
+          <Pressable hitSlop={10} onPress={()=>setPlaying(!playing)}><Ionicons name={playing?"pause":"play"} color="#fff" size={25}/></Pressable>
+          <Pressable hitSlop={10} onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={21} style={{marginLeft:13}}/></Pressable>
+          <View style={styles.miniProgress}><View style={[styles.miniProgressFill,{width:progress+"%"}]}/></View>
+        </Pressable>
+        <View style={styles.tabBar}>
+          {(["Home","Search","Explore","Library"] as Tab[]).map((name)=><Pressable key={name} style={styles.tab} onPress={()=>setTab(name)}><Ionicons name={({Home:"home",Search:"search",Explore:"compass",Library:"library"} as any)[name]} size={21} color={tab===name?GREEN:"#78847B"}/><Text style={[styles.tabText,tab===name&&{color:GREEN}]}>{name}</Text></Pressable>)}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles=StyleSheet.create({
+  safe:{flex:1,backgroundColor:BG},
+  topBar:{height:58,paddingHorizontal:20,flexDirection:"row",alignItems:"center",gap:10},
+  brandIcon:{width:31,height:31,borderRadius:10,backgroundColor:GREEN,alignItems:"center",justifyContent:"center"},
+  brand:{color:"#F4F8F4",fontSize:17,fontWeight:"900",letterSpacing:2.5},
+  topIcon:{padding:7},
+  avatar:{width:31,height:31,borderRadius:18,backgroundColor:"#24382A",alignItems:"center",justifyContent:"center"},
+  avatarText:{color:GREEN,fontWeight:"800"},
+  content:{paddingHorizontal:20,paddingTop:14,paddingBottom:145},
+  greeting:{marginBottom:19},
+  greetingSmall:{color:GREEN,fontSize:9,fontWeight:"800",letterSpacing:1.7,marginBottom:7},
+  heading:{color:"#F5F8F5",fontSize:31,fontWeight:"900",letterSpacing:-1},
+  subheading:{color:"#9AA69D",fontSize:13,marginTop:6,marginBottom:21},
+  hero:{minHeight:222,borderRadius:25,padding:22,justifyContent:"center",overflow:"hidden",marginBottom:27},
+  heroGlow:{position:"absolute",width:220,height:220,borderRadius:120,borderWidth:1,borderColor:"#1ED76040",right:-85,top:-20,backgroundColor:"#1ED7600C"},
+  heroLabel:{color:GREEN,fontSize:9,fontWeight:"900",letterSpacing:2},
+  heroTitle:{color:"#F6FFF7",fontSize:39,fontWeight:"900",lineHeight:41,letterSpacing:-1.3,marginTop:10},
+  heroSub:{color:"#B6C8BA",fontSize:12,marginTop:8},
+  heroButton:{alignSelf:"flex-start",flexDirection:"row",alignItems:"center",gap:9,backgroundColor:GREEN,borderRadius:25,paddingHorizontal:15,paddingVertical:11,marginTop:18},
+  heroButtonText:{color:"#061009",fontSize:11,fontWeight:"900"},
+  heroWave:{position:"absolute",right:7,bottom:9},
+  sectionHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:12,marginTop:5},
+  sectionTitle:{color:"#A4AFA6",fontSize:10,fontWeight:"900",letterSpacing:1.7},
+  seeAll:{color:GREEN,fontSize:9,fontWeight:"900",letterSpacing:1},
+  moodCard:{width:128,height:116,borderRadius:17,padding:13,justifyContent:"space-between"},
+  moodName:{color:"#fff",fontSize:14,fontWeight:"800"},
+  moodCaption:{color:"#E3EAE4",fontSize:9},
+  songRow:{flexDirection:"row",alignItems:"center",gap:12,paddingVertical:9},
+  artwork:{borderRadius:12,overflow:"hidden",alignItems:"center",justifyContent:"center"},
+  artGlow:{position:"absolute",width:"80%",height:"80%",borderRadius:200,borderWidth:1,borderColor:"#FFFFFF22",backgroundColor:"#FFFFFF0A"},
+  artCenter:{alignItems:"center",justifyContent:"center",gap:7},
+  artWordmark:{color:"#FFFFFF",fontWeight:"900",letterSpacing:2},
+  artTag:{color:"#FFFFFFC9",fontWeight:"800",letterSpacing:2},
+  artBottom:{position:"absolute",bottom:"7%"},
+  artSmall:{color:"#FFFFFFB0",letterSpacing:2,fontWeight:"700"},
+  songTitle:{color:"#F2F6F2",fontSize:13,fontWeight:"800"},
+  songArtist:{color:"#929E95",fontSize:11,marginTop:4},
+  duration:{color:"#849087",fontSize:10},
+  searchBox:{height:51,borderRadius:14,backgroundColor:"#1A241D",borderWidth:1,borderColor:"#29372D",flexDirection:"row",alignItems:"center",paddingHorizontal:14,gap:10,marginBottom:24,marginTop:8},
+  searchInput:{flex:1,color:"#F5F8F5",fontSize:13},
+  empty:{color:"#89968D",textAlign:"center",marginTop:30},
+  exploreFeature:{borderRadius:22,padding:21,minHeight:190,justifyContent:"center",marginTop:18,marginBottom:20},
+  exploreTitle:{color:"#fff",fontSize:32,fontWeight:"900",lineHeight:34,marginTop:10,marginBottom:7},
+  exploreRow:{flexDirection:"row",alignItems:"center",gap:13,paddingVertical:12},
+  exploreThumb:{width:53,height:53,borderRadius:13,alignItems:"center",justifyContent:"center"},
+  likedCard:{backgroundColor:"#17231A",borderRadius:18,padding:13,flexDirection:"row",alignItems:"center",gap:13,marginTop:20,marginBottom:25},
+  likedArt:{width:57,height:57,borderRadius:12,alignItems:"center",justifyContent:"center"},
+  likedTitle:{color:"#fff",fontSize:15,fontWeight:"900"},
+  bottomArea:{position:"absolute",bottom:0,left:0,right:0,backgroundColor:BG,paddingTop:7},
+  miniPlayer:{height:61,marginHorizontal:10,marginBottom:5,borderRadius:14,backgroundColor:"#202B23",borderWidth:1,borderColor:"#344238",flexDirection:"row",alignItems:"center",paddingHorizontal:9,gap:10,overflow:"hidden"},
+  miniTitle:{color:"#F5F8F5",fontSize:12,fontWeight:"800"},
+  miniArtist:{color:"#A1ADA4",fontSize:10,marginTop:3},
+  miniProgress:{position:"absolute",bottom:0,left:0,right:0,height:2,backgroundColor:"#536057"},
+  miniProgressFill:{height:2,backgroundColor:GREEN},
+  tabBar:{height:61,flexDirection:"row",alignItems:"center",justifyContent:"space-around",borderTopWidth:1,borderTopColor:"#1D2920"},
+  tab:{minWidth:62,alignItems:"center",gap:4},
+  tabText:{color:"#78847B",fontSize:9,fontWeight:"700"},
+  playerHeader:{height:59,paddingHorizontal:19,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
+  roundButton:{width:39,height:39,borderRadius:22,backgroundColor:"#FFFFFF13",alignItems:"center",justifyContent:"center"},
+  playerEyebrow:{color:"#F2F7F3",fontSize:10,fontWeight:"900",letterSpacing:2},
+  playerContext:{color:"#B4C0B7",fontSize:10,marginTop:4},
+  playerContent:{paddingHorizontal:26,paddingBottom:35,alignItems:"stretch"},
+  vinylFrame:{alignItems:"center",justifyContent:"center",marginTop:15,marginBottom:29},
+  playerSongInfo:{flexDirection:"row",alignItems:"center",marginBottom:22},
+  playerTitle:{color:"#fff",fontSize:25,fontWeight:"900",letterSpacing:-.6},
+  playerArtist:{color:"#BAC5BD",fontSize:13,marginTop:5},
+  progressTrack:{height:4,borderRadius:4,backgroundColor:"#FFFFFF35",overflow:"visible"},
+  progressFill:{height:4,borderRadius:4,backgroundColor:"#F5F8F5"},
+  progressDot:{position:"absolute",top:-4,width:12,height:12,borderRadius:8,backgroundColor:"#fff",marginLeft:-6},
+  timeRow:{flexDirection:"row",justifyContent:"space-between",marginTop:10,marginBottom:23},
+  controls:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:25},
+  playButton:{width:67,height:67,borderRadius:40,backgroundColor:GREEN,alignItems:"center",justifyContent:"center"},
+  playerTools:{flexDirection:"row",justifyContent:"space-around",paddingVertical:13,borderTopWidth:1,borderBottomWidth:1,borderColor:"#FFFFFF18"},
+  tool:{alignItems:"center",gap:6},
+  toolText:{color:"#AEB9B1",fontSize:9},
+  queuePanel:{backgroundColor:"#FFFFFF0C",borderRadius:16,padding:15,marginTop:15},
+  queueRow:{flexDirection:"row",alignItems:"center",gap:13,paddingVertical:10},
+  queueIndex:{color:"#829087",width:15,fontSize:11}
+});
