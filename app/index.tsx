@@ -168,12 +168,12 @@ export default function Home() {
         </Animated.View>
         <View style={styles.playerSongInfo}>
           <View style={{flex:1}}>
-            <Text style={styles.playerTitle}>{track.title}</Text>
-            <Text style={styles.playerArtist}>{track.artist}</Text>
+            <Text style={styles.playerTitle}>{activeTitle}</Text>
+            <Text style={styles.playerArtist}>{activeArtist}</Text>
           </View>
           <Pressable onPress={()=>toggleLike(track.id)}><Ionicons name={liked.includes(track.id)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
         </View>
-        <View style={styles.progressTrack}><View style={[styles.progressFill,{width:liveProgress+"%"}]}/><View style={[styles.progressDot,{left:liveProgress+"%"}]}/></View>
+        <Pressable style={styles.progressTrack} onPress={(event:any)=>{if(audioStatus.duration>0){const ratio=Math.max(0,Math.min(1,event.nativeEvent.locationX/Math.max(1,width-52)));audioPlayer.seekTo(ratio*audioStatus.duration);}}}><View style={[styles.progressFill,{width:liveProgress+"%"}]}/><View style={[styles.progressDot,{left:liveProgress+"%"}]}/></Pressable>
         <View style={styles.timeRow}><Text style={styles.duration}>{formatTime(audioStatus.currentTime)}</Text><Text style={styles.duration}>{activeDuration}</Text></View>
         <View style={styles.controls}>
           <Pressable onPress={()=>setShuffle(!shuffle)}><Ionicons name="shuffle" color={shuffle?GREEN:"#AAB4AC"} size={23}/></Pressable>
