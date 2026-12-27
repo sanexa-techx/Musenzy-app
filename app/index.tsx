@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { Alert } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
 import { searchTracks, SearchTrack } from "../lib/music-api";
-import { supabase } from "../lib/supabase";
+import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import {
   View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions,
   type DimensionValue,
@@ -118,6 +118,7 @@ export default function Home() {
     changeTrack(current-1);
   };
   useEffect(()=>{
+    if (!isSupabaseConfigured) return;
     let active=true;
     (async()=>{
       const {data:{user}}=await supabase.auth.getUser();
@@ -136,6 +137,7 @@ export default function Home() {
   const toggleLike=async(id:string)=>{
     const wasLiked=liked.includes(id);
     setLiked(old=>wasLiked?old.filter(x=>x!==id):[...old,id]);
+    if (!isSupabaseConfigured) return;
     const {data:{user}}=await supabase.auth.getUser();
     if(!user) return;
     const key="demo:"+id;
