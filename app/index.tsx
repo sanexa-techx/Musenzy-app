@@ -44,6 +44,18 @@ export default function Home() {
   const filtered = useMemo(()=>TRACKS.filter(t=>(t.title+" "+t.artist+" "+t.album).toLowerCase().includes(query.toLowerCase())),[query]);
 
   useEffect(()=>{
+    if(tab!=="Search" || query.trim().length<2){ setRemoteResults([]); setSearching(false); return; }
+    let active=true;
+    const timer=setTimeout(async()=>{
+      setSearching(true);
+      try { const results=await searchTracks(query); if(active) setRemoteResults(results); }
+      catch(error){ if(active) Alert.alert("Music search unavailable", error instanceof Error ? error.message : "Please try again."); }
+      finally { if(active) setSearching(false); }
+    },450);
+    return ()=>{ active=false; clearTimeout(timer); };
+  },[query,tab]);
+
+  useEffect(()=>{
     Animated.parallel([
       Animated.timing(fade,{toValue:1,duration:420,easing:Easing.out(Easing.cubic),useNativeDriver:true}),
       Animated.spring(lift,{toValue:0,damping:18,stiffness:110,useNativeDriver:true})
@@ -164,8 +176,13 @@ export default function Home() {
         <Text style={styles.heading}>Search</Text><Text style={styles.subheading}>Find the feeling you're looking for.</Text>
         <View style={styles.searchBox}><Ionicons name="search" size={20} color="#99A69C"/><TextInput value={query} onChangeText={setQuery} placeholder="Songs, artists, albums..." placeholderTextColor="#78847B" style={styles.searchInput}/>{!!query&&<Pressable onPress={()=>setQuery("")}><Ionicons name="close-circle" color="#8C988F" size={19}/></Pressable>}</View>
         <Text style={styles.sectionTitle}>{query?"MATCHING TRACKS":"TRENDING SEARCHES"}</Text>
+        {query.trim().length>=2&&<Text style={[styles.sectionTitle,{marginTop:18,marginBottom:8}]}>{searching?"SEARCHING ONLINE…":"ONLINE RESULTS"}</Text>}
+        {remoteResults.map((item,index)=><Pressable key={item.videoId||item.id||`${item.title}-${index}`} style={styles.songRow} onPress={()=>Alert.alert("Track found",`${item.title} — ${item.artist||"Unknown artist"}\\nPlayback connection is the next step.`)}>
+          <View style={[styles.exploreThumb,{width:54,height:54,backgroundColor:"#20392A"}]}><Ionicons name="musical-notes" color={GREEN} size={22}/></View>
+          <View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}{item.duration?` • ${item.duration}`:""}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/>
+        </Pressable>)}
         {filtered.map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
-        {!filtered.length&&<Text style={styles.empty}>No tracks found in this demo catalogue.</Text>}
+        {!filtered.length&&!remoteResults.length&&!searching&&<Text style={styles.empty}>No matches yet. Try another search.</Text>}
       </ScrollView>}
       {tab==="Explore"&&<ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Explore</Text><Text style={styles.subheading}>Curated for every version of you.</Text>
