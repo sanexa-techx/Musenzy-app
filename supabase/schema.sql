@@ -185,7 +185,25 @@ create policy "Users join as themselves" on public.shared_session_members for in
 drop policy if exists "Users leave own session" on public.shared_session_members;
 create policy "Users leave own session" on public.shared_session_members for delete to authenticated using (user_id = (select auth.uid()));
 
+
+-- User-owned saved catalogue entries can preserve external provider IDs without
+-- requiring every search result to be inserted into the canonical tracks table.
+create table if not exists public.user_library_items (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider_track_id text not null,
+  track_data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  primary key (user_id, provider_track_id)
+);
+alter table public.user_library_items enable row level security;
+drop policy if exists "Users manage own library items" on public.user_library_items;
+create policy "Users manage own library items" on public.user_library_items
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
 -- Data API grants are explicit for newly-created tables.
 grant select on public.artists, public.albums, public.tracks, public.track_sources, public.profiles to anon, authenticated;
 grant insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.user_library_items to authenticated;
 grant select, insert, update, delete on public.playlists, public.playlist_tracks, public.liked_tracks, public.listening_history, public.user_settings, public.shared_sessions, public.shared_session_members to authenticated;
