@@ -171,14 +171,14 @@ drop policy if exists "Users manage own settings" on public.user_settings;
 create policy "Users manage own settings" on public.user_settings for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Session members read sessions" on public.shared_sessions;
-create policy "Session members read sessions" on public.shared_sessions for select to authenticated using (host_id = (select auth.uid()) or exists (select 1 from public.shared_session_members m where m.session_id = id and m.user_id = (select auth.uid())));
+create policy "Hosts read own sessions" on public.shared_sessions for select to authenticated using (host_id = (select auth.uid()));
 drop policy if exists "Hosts create sessions" on public.shared_sessions;
 create policy "Hosts create sessions" on public.shared_sessions for insert to authenticated with check (host_id = (select auth.uid()));
 drop policy if exists "Hosts update sessions" on public.shared_sessions;
 create policy "Hosts update sessions" on public.shared_sessions for update to authenticated using (host_id = (select auth.uid())) with check (host_id = (select auth.uid()));
 
 drop policy if exists "Members see own membership" on public.shared_session_members;
-create policy "Members see own membership" on public.shared_session_members for select to authenticated using (user_id = (select auth.uid()) or exists (select 1 from public.shared_sessions s where s.id = session_id and s.host_id = (select auth.uid())));
+create policy "Members see own membership" on public.shared_session_members for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists "Users join as themselves" on public.shared_session_members;
 create policy "Users join as themselves" on public.shared_session_members for insert to authenticated with check (user_id = (select auth.uid()));
 drop policy if exists "Users leave own session" on public.shared_session_members;
