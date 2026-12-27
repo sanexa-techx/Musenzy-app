@@ -30,6 +30,15 @@ type Tab = "Home" | "Search" | "Explore" | "Library";
 const remoteLibraryKey = (item: SearchTrack) => `audius:${item.videoId || item.id || ""}`;
 const isRemoteLibraryKey = (key: string) => key.startsWith("audius:") || key.startsWith("youtube:");
 const remoteLibraryId = (key: string) => key.replace(/^(?:audius:|youtube:)/, "");
+
+function RemoteArtwork({ item, size = 54 }: { item: SearchTrack; size?: number }) {
+  const candidates = item.thumbnailCandidates?.length ? item.thumbnailCandidates : item.thumbnail ? [item.thumbnail] : [];
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  useEffect(() => setCandidateIndex(0), [item.id, item.thumbnail, item.thumbnailCandidates?.join("|")]);
+  const uri = candidates[candidateIndex];
+  if (!uri) return <View style={[styles.exploreThumb,{width:size,height:size,backgroundColor:"#20392A"}]}><Ionicons name="musical-notes" color={GREEN} size={size*.42}/></View>;
+  return <Image source={{uri}} onError={() => setCandidateIndex((index) => index + 1)} style={{width:size,height:size,borderRadius:12,backgroundColor:"#20392A"}} resizeMode="cover"/>;
+}
 export default function Home() {
   const [tab,setTab] = useState<Tab>("Home");
   const [query,setQuery] = useState("");
@@ -205,7 +214,7 @@ export default function Home() {
         <Animated.View style={{opacity:fade,transform:[{scale:fade.interpolate({inputRange:[0,1],outputRange:[.96,1]})}]}}>
           <View style={styles.vinylFrame}>
             <Animated.View style={{transform:[{rotate:rotate.interpolate({inputRange:[0,1],outputRange:["0deg","360deg"]})}]}}>
-              {remoteTrack?.thumbnail?<Image source={{uri:remoteTrack.thumbnail}} resizeMode="cover" style={[styles.artwork,{width:Math.min(width-64,390),height:Math.min(width-64,390)}]}/>:artwork(Math.min(width-64,390))}
+              {remoteTrack?.thumbnail?<RemoteArtwork item={remoteTrack} size={Math.min(width-64,390}/>:artwork(Math.min(width-64,390))}
             </Animated.View>
           </View>
         </Animated.View>
@@ -273,7 +282,7 @@ export default function Home() {
         <Text style={styles.sectionTitle}>{query?"MATCHING TRACKS":"TRENDING SEARCHES"}</Text>
         {query.trim().length>=2&&<Text style={[styles.sectionTitle,{marginTop:18,marginBottom:8}]}>{searching?"SEARCHING ONLINE…":"ONLINE RESULTS"}</Text>}
         {remoteResults.map((item,index)=><Pressable key={item.videoId||item.id||`${item.title}-${index}`} style={styles.songRow} onPress={()=>playRemoteTrack(item)}>
-          <Image source={item.thumbnail ? {uri:item.thumbnail} : undefined} style={[styles.exploreThumb,{width:54,height:54,backgroundColor:"#20392A"}]} resizeMode="cover"/>
+          <RemoteArtwork item={item} size={54}/>
           <View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}{item.duration?` • ${item.duration}`:""}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/>
         </Pressable>)}
         {filtered.map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
@@ -289,14 +298,14 @@ export default function Home() {
         <View style={styles.likedCard}><LinearGradient colors={["#1ED760","#0E7D43"]} style={styles.likedArt}><Ionicons name="heart" color="#071009" size={34}/></LinearGradient><View style={{flex:1}}><Text style={styles.likedTitle}>Liked Songs</Text><Text style={styles.songArtist}>{liked.length} tracks saved</Text></View></View>
         <Text style={styles.sectionTitle}>YOUR COLLECTION</Text>
         {TRACKS.filter(t=>liked.includes(`demo:${t.id}`)).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
-        {savedRemoteTracks.map((item,index)=><Pressable key={item.videoId||item.id||index} style={styles.songRow} onPress={()=>playRemoteTrack(item)}><Image source={item.thumbnail ? {uri:item.thumbnail} : undefined} style={styles.exploreThumb} resizeMode="cover"/><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/></Pressable>)}
+        {savedRemoteTracks.map((item,index)=><Pressable key={item.videoId||item.id||index} style={styles.songRow} onPress={()=>playRemoteTrack(item)}><RemoteArtwork item={item}/><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/></Pressable>)}
         <Text style={[styles.sectionTitle,{marginTop:24}]}>RECENTLY PLAYED</Text>
         {TRACKS.slice(0,3).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
       </ScrollView>}
       </Animated.View>
       <View style={styles.bottomArea}>
         <Pressable style={styles.miniPlayer} onPress={()=>setFullPlayer(true)}>
-          {remoteTrack?.thumbnail?<Image source={{uri:remoteTrack.thumbnail}} resizeMode="cover" style={[styles.artwork,{width:43,height:43}]}/>:artwork(43)}
+          {remoteTrack?.thumbnail?<RemoteArtwork item={remoteTrack} size={43}/>:artwork(43)}
           <View style={{flex:1}}><Text style={styles.miniTitle} numberOfLines={1}>{activeTitle}</Text><Text style={styles.miniArtist} numberOfLines={1}>{activeArtist}</Text></View>
           <Pressable hitSlop={10} onPress={togglePlayback}><Ionicons name={(remoteTrack?audioStatus.playing:playing)?"pause":"play"} color="#fff" size={25}/></Pressable>
           <Pressable hitSlop={10} onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={21} style={{marginLeft:13}}/></Pressable>
