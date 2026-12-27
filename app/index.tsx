@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { Alert } from "react-native";
 import { searchTracks, SearchTrack } from "../lib/music-api";
+import { supabase } from "../lib/supabase";
 import {
   View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions,
   Animated, Easing, StatusBar, ImageBackground
@@ -77,7 +78,37 @@ export default function Home() {
   };
   const next=()=>changeTrack(current+1);
   const previous=()=>changeTrack(current-1);
-  const toggleLike=(id:string)=>setLiked(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+  useEffect(()=>{
+    let active=true;
+    (async()=>{
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user || !active) return;
+      const {data,error}=await supabase.from("user_library_items").select("provider_track_id");
+      if(error){ console.warn("Could not load saved library",error.message); return; }
+      if(active && data) setLiked(data.map(row=>row.provider_track_id).filter(id=>id.startsWith("demo:")).map(id=>id.slice(5)));
+    })();
+    const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{ if(active) {
+      supabase.from("user_library_items").select("provider_track_id").then(({data,error})=>{
+        if(!error && data) setLiked(data.map(row=>row.provider_track_id).filter(id=>id.startsWith("demo:")).map(id=>id.slice(5)));
+      });
+    }});
+    return ()=>{active=false;subscription.unsubscribe();};
+  },[]);
+  const toggleLike=async(id:string)=>{
+    const wasLiked=liked.includes(id);
+    setLiked(old=>wasLiked?old.filter(x=>x!==id):[...old,id]);
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!user) return;
+    const key="demo:"+id;
+    const trackData=TRACKS.find(item=>item.id===id);
+    const result=wasLiked
+      ? await supabase.from("user_library_items").delete().eq("provider_track_id",key)
+      : await supabase.from("user_library_items").upsert({user_id:user.id,provider_track_id:key,track_data:trackData??{id}},{onConflict:"user_id,provider_track_id"});
+    if(result.error){
+      setLiked(old=>wasLiked?[...old,id]:old.filter(x=>x!==id));
+      Alert.alert("Library sync failed",result.error.message);
+    }
+  };
   const artwork=(size:number)=>(
     <LinearGradient colors={track.colors} style={[styles.artwork,{width:size,height:size}]}>
       <View style={styles.artGlow}/>
