@@ -28,7 +28,7 @@ const TRACKS: Track[] = [
 
 type Tab = "Home" | "Search" | "Explore" | "Library";
 const remoteLibraryKey = (item: SearchTrack) => `audius:${item.videoId || item.id || ""}`;
-const isRemoteLibraryKey = (key: string) => key.startsWith("audius:") || isRemoteLibraryKey(key);
+const isRemoteLibraryKey = (key: string) => key.startsWith("audius:") || key.startsWith("youtube:");
 const remoteLibraryId = (key: string) => key.replace(/^(?:audius:|youtube:)/, "");
 export default function Home() {
   const [tab,setTab] = useState<Tab>("Home");
