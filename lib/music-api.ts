@@ -1,4 +1,4 @@
-const API_BASE = process.env.EXPO_PUBLIC_MUSENZY_API_URL ?? "https://musenzy-api.onrender.com";
+import { supabase } from "./supabase";
 
 export type SearchTrack = {
   id?: string;
@@ -13,15 +13,19 @@ export type SearchTrack = {
 
 export async function searchTracks(query: string): Promise<SearchTrack[]> {
   const clean = query.trim();
-  if (!clean) return [];
-  const response = await fetch(`${API_BASE}/search?q=${encodeURIComponent(clean)}`);
-  if (!response.ok) throw new Error(`Music search failed (${response.status})`);
-  const payload: unknown = await response.json();
+  if (clean.length < 2) return [];
+
+  const { data, error } = await supabase.functions.invoke("music-search", {
+    body: { q: clean }
+  });
+  if (error) throw new Error(error.message || "Music search failed");
+
+  const payload = data?.results;
   if (Array.isArray(payload)) return payload as SearchTrack[];
   if (payload && typeof payload === "object") {
-    const data = payload as Record<string, unknown>;
     for (const key of ["results", "items", "tracks", "data"]) {
-      if (Array.isArray(data[key])) return data[key] as SearchTrack[];
+      const value = (payload as Record<string, unknown>)[key];
+      if (Array.isArray(value)) return value as SearchTrack[];
     }
   }
   return [];
