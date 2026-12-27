@@ -27,7 +27,7 @@ const TRACKS: Track[] = [
 ];
 
 type Tab = "Home" | "Search" | "Explore" | "Library";
-const remoteLibraryKey = (item: SearchTrack) => `audius:${item.videoId || item.id || ""}`;
+const remoteLibraryKey = (item: SearchTrack) => `${String(item.source || "").toLowerCase() === "youtube" ? "youtube" : "audius"}:${item.videoId || item.id || ""}`;
 const isRemoteLibraryKey = (key: string) => key.startsWith("audius:") || key.startsWith("youtube:");
 const remoteLibraryId = (key: string) => key.replace(/^(?:audius:|youtube:)/, "");
 
