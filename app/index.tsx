@@ -87,7 +87,7 @@ export default function Home() {
   const playRemoteTrack = async (item:SearchTrack) => {
     const id=item.videoId||item.id; if(!id){Alert.alert("Cannot play","This result has no video ID.");return;}
     setStreamLoading(true);
-    try { const response=await fetch(`${MUSENZY_API_BASE_URL}/audio/${encodeURIComponent(id)}`); if(!response.ok) throw new Error("Stream service returned HTTP "+response.status); const payload=await response.json(); const audioUrl=payload.audioUrl||payload.url||payload.streamUrl; if(typeof audioUrl!=="string"||!(audioUrl.startsWith("http://")||audioUrl.startsWith("https://"))) throw new Error("No playable audio URL was returned."); audioPlayer.replace({uri:audioUrl}); audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"}); setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play(); } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");} finally{setStreamLoading(false);}
+    try { const streamUrl=`${MUSENZY_API_BASE_URL}/stream/${encodeURIComponent(id)}`; audioPlayer.replace({uri:streamUrl}); audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"}); setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play(); } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");} finally{setStreamLoading(false);}
   };
   const togglePlayback=()=>{ if(remoteTrack){ if(audioStatus.playing){audioPlayer.pause();setPlaying(false);}else{audioPlayer.play();setPlaying(true);} }else{setPlaying(!playing);} };
   const changeTrack=(index:number)=>{
