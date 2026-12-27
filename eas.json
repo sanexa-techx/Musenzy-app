@@ -4,11 +4,13 @@
     "preview": {
       "node": "22.16.0",
       "distribution": "internal",
+      "channel": "preview",
       "android": { "buildType": "apk" }
     },
     "production": {
       "node": "22.16.0",
       "autoIncrement": true,
+      "channel": "production",
       "android": { "buildType": "app-bundle" }
     }
   }
