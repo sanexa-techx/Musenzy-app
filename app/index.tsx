@@ -5,7 +5,7 @@ import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-au
 import { searchTracks, SearchTrack, MUSENZY_API_BASE_URL } from "../lib/music-api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import {
-  View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions,
+  View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions, Image,
   type DimensionValue,
   Animated, Easing, StatusBar, ImageBackground
 } from "react-native";
@@ -205,7 +205,7 @@ export default function Home() {
         <Animated.View style={{opacity:fade,transform:[{scale:fade.interpolate({inputRange:[0,1],outputRange:[.96,1]})}]}}>
           <View style={styles.vinylFrame}>
             <Animated.View style={{transform:[{rotate:rotate.interpolate({inputRange:[0,1],outputRange:["0deg","360deg"]})}]}}>
-              {remoteTrack?.thumbnail?<ImageBackground source={{uri:remoteTrack.thumbnail}} style={[styles.artwork,{width:Math.min(width-64,390),height:Math.min(width-64,390)}]} imageStyle={{borderRadius:12}}/>:artwork(Math.min(width-64,390))}
+              {remoteTrack?.thumbnail?<Image source={{uri:remoteTrack.thumbnail}} resizeMode="cover" style={[styles.artwork,{width:Math.min(width-64,390),height:Math.min(width-64,390)}]}/>:artwork(Math.min(width-64,390))}
             </Animated.View>
           </View>
         </Animated.View>
@@ -266,10 +266,14 @@ export default function Home() {
       {tab==="Search"&&<ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Search</Text><Text style={styles.subheading}>Find the feeling you're looking for.</Text>
         <View style={styles.searchBox}><Ionicons name="search" size={20} color="#99A69C"/><TextInput value={query} onChangeText={setQuery} placeholder="Songs, artists, albums..." placeholderTextColor="#78847B" style={styles.searchInput}/>{!!query&&<Pressable onPress={()=>setQuery("")}><Ionicons name="close-circle" color="#8C988F" size={19}/></Pressable>}</View>
+        <Text style={[styles.sectionTitle,{marginBottom:10}]}>INDIAN MUSIC</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingBottom:17}}>
+          {[["Hindi","Hindi songs"],["Bollywood","Bollywood songs"],["Punjabi","Punjabi songs"],["Bengali","Bengali songs"],["Tamil","Tamil songs"],["Telugu","Telugu songs"]].map(([label,value])=><Pressable key={label} onPress={()=>setQuery(value)} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:18,backgroundColor:query===value?"#1ED760":"#1A241D",borderWidth:1,borderColor:query===value?"#1ED760":"#29372D"}}><Text style={{color:query===value?"#061009":"#DCE6DE",fontSize:11,fontWeight:"800"}}>{label}</Text></Pressable>)}
+        </ScrollView>
         <Text style={styles.sectionTitle}>{query?"MATCHING TRACKS":"TRENDING SEARCHES"}</Text>
         {query.trim().length>=2&&<Text style={[styles.sectionTitle,{marginTop:18,marginBottom:8}]}>{searching?"SEARCHING ONLINE…":"ONLINE RESULTS"}</Text>}
         {remoteResults.map((item,index)=><Pressable key={item.videoId||item.id||`${item.title}-${index}`} style={styles.songRow} onPress={()=>playRemoteTrack(item)}>
-          <View style={[styles.exploreThumb,{width:54,height:54,backgroundColor:"#20392A"}]}><Ionicons name="musical-notes" color={GREEN} size={22}/></View>
+          <Image source={item.thumbnail ? {uri:item.thumbnail} : undefined} style={[styles.exploreThumb,{width:54,height:54,backgroundColor:"#20392A"}]} resizeMode="cover"/>
           <View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}{item.duration?` • ${item.duration}`:""}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/>
         </Pressable>)}
         {filtered.map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
@@ -285,14 +289,14 @@ export default function Home() {
         <View style={styles.likedCard}><LinearGradient colors={["#1ED760","#0E7D43"]} style={styles.likedArt}><Ionicons name="heart" color="#071009" size={34}/></LinearGradient><View style={{flex:1}}><Text style={styles.likedTitle}>Liked Songs</Text><Text style={styles.songArtist}>{liked.length} tracks saved</Text></View></View>
         <Text style={styles.sectionTitle}>YOUR COLLECTION</Text>
         {TRACKS.filter(t=>liked.includes(`demo:${t.id}`)).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
-        {savedRemoteTracks.map((item,index)=><Pressable key={item.videoId||item.id||index} style={styles.songRow} onPress={()=>playRemoteTrack(item)}><View style={[styles.exploreThumb,{backgroundColor:"#20392A"}]}><Ionicons name="musical-notes" color={GREEN} size={22}/></View><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/></Pressable>)}
+        {savedRemoteTracks.map((item,index)=><Pressable key={item.videoId||item.id||index} style={styles.songRow} onPress={()=>playRemoteTrack(item)}><Image source={item.thumbnail ? {uri:item.thumbnail} : undefined} style={styles.exploreThumb} resizeMode="cover"/><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/></Pressable>)}
         <Text style={[styles.sectionTitle,{marginTop:24}]}>RECENTLY PLAYED</Text>
         {TRACKS.slice(0,3).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
       </ScrollView>}
       </Animated.View>
       <View style={styles.bottomArea}>
         <Pressable style={styles.miniPlayer} onPress={()=>setFullPlayer(true)}>
-          {remoteTrack?.thumbnail?<ImageBackground source={{uri:remoteTrack.thumbnail}} style={[styles.artwork,{width:43,height:43}]} imageStyle={{borderRadius:12}}/>:artwork(43)}
+          {remoteTrack?.thumbnail?<Image source={{uri:remoteTrack.thumbnail}} resizeMode="cover" style={[styles.artwork,{width:43,height:43}]}/>:artwork(43)}
           <View style={{flex:1}}><Text style={styles.miniTitle} numberOfLines={1}>{activeTitle}</Text><Text style={styles.miniArtist} numberOfLines={1}>{activeArtist}</Text></View>
           <Pressable hitSlop={10} onPress={togglePlayback}><Ionicons name={(remoteTrack?audioStatus.playing:playing)?"pause":"play"} color="#fff" size={25}/></Pressable>
           <Pressable hitSlop={10} onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={21} style={{marginLeft:13}}/></Pressable>
