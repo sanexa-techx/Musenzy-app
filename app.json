@@ -13,6 +13,11 @@
       "versionCode": 1,
       "edgeToEdgeEnabled": true
     },
-    "experiments": { "typedRoutes": true }
+    "experiments": { "typedRoutes": true },
+    "extra": {
+      "eas": {
+        "projectId": "c4a4143b-1ac4-4810-88a5-3ef32ef9553d"
+      }
+    }
   }
 }
