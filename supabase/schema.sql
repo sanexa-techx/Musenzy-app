@@ -171,6 +171,7 @@ drop policy if exists "Users manage own settings" on public.user_settings;
 create policy "Users manage own settings" on public.user_settings for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Session members read sessions" on public.shared_sessions;
+drop policy if exists "Hosts read own sessions" on public.shared_sessions;
 create policy "Hosts read own sessions" on public.shared_sessions for select to authenticated using (host_id = (select auth.uid()));
 drop policy if exists "Hosts create sessions" on public.shared_sessions;
 create policy "Hosts create sessions" on public.shared_sessions for insert to authenticated with check (host_id = (select auth.uid()));
