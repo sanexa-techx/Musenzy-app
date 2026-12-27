@@ -56,6 +56,9 @@ export default function Home() {
   const filtered = useMemo(()=>TRACKS.filter(t=>(t.title+" "+t.artist+" "+t.album).toLowerCase().includes(query.toLowerCase())),[query]);
 
   useEffect(()=>{
+    setAudioModeAsync({playsInSilentMode:true,shouldPlayInBackground:true,interruptionMode:"doNotMix"}).catch(error=>console.warn("Audio session setup failed",error));
+  },[]);
+  useEffect(()=>{
     if(tab!=="Search" || query.trim().length<2){ setRemoteResults([]); setSearching(false); return; }
     let active=true;
     const timer=setTimeout(async()=>{
