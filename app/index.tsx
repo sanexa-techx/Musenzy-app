@@ -214,7 +214,7 @@ export default function Home() {
         <Animated.View style={{opacity:fade,transform:[{scale:fade.interpolate({inputRange:[0,1],outputRange:[.96,1]})}]}}>
           <View style={styles.vinylFrame}>
             <Animated.View style={{transform:[{rotate:rotate.interpolate({inputRange:[0,1],outputRange:["0deg","360deg"]})}]}}>
-              {remoteTrack?.thumbnail?<RemoteArtwork item={remoteTrack} size={Math.min(width-64,390}/>:artwork(Math.min(width-64,390))}
+              {remoteTrack?.thumbnail?<RemoteArtwork item={remoteTrack} size={Math.min(width-64,390)}/>:artwork(Math.min(width-64,390))}
             </Animated.View>
           </View>
         </Animated.View>
