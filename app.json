@@ -3,17 +3,21 @@
     "name": "MUSENZY",
     "slug": "musenzy",
     "scheme": "musenzy",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router"
+    ],
     "android": {
       "package": "com.sanexatech.musenzy",
-      "versionCode": 1,
+      "versionCode": 2,
       "edgeToEdgeEnabled": true
     },
-    "experiments": { "typedRoutes": true },
+    "experiments": {
+      "typedRoutes": true
+    },
     "extra": {
       "eas": {
         "projectId": "c4a4143b-1ac4-4810-88a5-3ef32ef9553d"
