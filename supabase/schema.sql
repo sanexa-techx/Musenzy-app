@@ -186,4 +186,5 @@ create policy "Users leave own session" on public.shared_session_members for del
 
 -- Data API grants are explicit for newly-created tables.
 grant select on public.artists, public.albums, public.tracks, public.track_sources, public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.playlists, public.playlist_tracks, public.liked_tracks, public.listening_history, public.user_settings, public.shared_sessions, public.shared_session_members to authenticated;
