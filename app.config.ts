@@ -4,6 +4,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: config.name ?? "MUSENZY",
   slug: config.slug ?? "musenzy",
+  icon: "./assets/musenzy-icon.png",
+  android: {
+    ...config.android,
+    adaptiveIcon: {
+      foregroundImage: "./assets/musenzy-icon.png",
+      backgroundColor: "#000000"
+    }
+  },
   runtimeVersion: { policy: "appVersion" },
   updates: {
     url: "https://u.expo.dev/c4a4143b-1ac4-4810-88a5-3ef32ef9553d",
