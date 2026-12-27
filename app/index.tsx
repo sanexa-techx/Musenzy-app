@@ -39,6 +39,7 @@ export default function Home() {
   const [remoteResults,setRemoteResults] = useState<SearchTrack[]>([]);
   const [searching,setSearching] = useState(false);
   const [remoteTrack,setRemoteTrack] = useState<SearchTrack|null>(null);
+  const [savedRemoteTracks,setSavedRemoteTracks] = useState<SearchTrack[]>([]);
   const [streamLoading,setStreamLoading] = useState(false);
   const audioPlayer = useAudioPlayer(null);
   const audioStatus = useAudioPlayerStatus(audioPlayer);
@@ -123,30 +124,45 @@ export default function Home() {
     (async()=>{
       const {data:{user}}=await supabase.auth.getUser();
       if(!user || !active) return;
-      const {data,error}=await supabase.from("user_library_items").select("provider_track_id");
+      const {data,error}=await supabase.from("user_library_items").select("provider_track_id,track_data");
       if(error){ console.warn("Could not load saved library",error.message); return; }
-      if(active && data) setLiked(data.map(row=>row.provider_track_id).filter(id=>id.startsWith("demo:")).map(id=>id.slice(5)));
+      if(active && data) {
+        setLiked(data.map(row=>row.provider_track_id));
+        setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
+      }
     })();
     const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{ if(active) {
-      supabase.from("user_library_items").select("provider_track_id").then(({data,error})=>{
-        if(!error && data) setLiked(data.map(row=>row.provider_track_id).filter(id=>id.startsWith("demo:")).map(id=>id.slice(5)));
+      supabase.from("user_library_items").select("provider_track_id,track_data").then(({data,error})=>{
+        if(!error && data) {
+          setLiked(data.map(row=>row.provider_track_id));
+          setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
+        }
       });
     }});
     return ()=>{active=false;subscription.unsubscribe();};
   },[]);
-  const toggleLike=async(id:string)=>{
-    const wasLiked=liked.includes(id);
-    setLiked(old=>wasLiked?old.filter(x=>x!==id):[...old,id]);
-    if (!isSupabaseConfigured) return;
-    const {data:{user}}=await supabase.auth.getUser();
-    if(!user) return;
-    const key="demo:"+id;
-    const trackData=TRACKS.find(item=>item.id===id);
+  const toggleLike=async(key:string, item?:SearchTrack|Track)=>{
+    const wasLiked=liked.includes(key);
+    if (!isSupabaseConfigured) {
+      Alert.alert("Sign in required","Connect your MUSENZY account to save songs to your library.");
+      return;
+    }
+    const {data:{user},error:authError}=await supabase.auth.getUser();
+    if(authError || !user) {
+      Alert.alert("Sign in required","Sign in to save songs across your devices.");
+      return;
+    }
+    const trackData=item ?? {id:key};
+    setLiked(old=>wasLiked?old.filter(x=>x!==key):[...old,key]);
+    if(key.startsWith("youtube:")) {
+      setSavedRemoteTracks(old=>wasLiked?old.filter(x=>(x.videoId||x.id)!==key.slice(8)):[...old,trackData as SearchTrack]);
+    }
     const result=wasLiked
-      ? await supabase.from("user_library_items").delete().eq("provider_track_id",key)
-      : await supabase.from("user_library_items").upsert({user_id:user.id,provider_track_id:key,track_data:trackData??{id}},{onConflict:"user_id,provider_track_id"});
+      ? await supabase.from("user_library_items").delete().eq("provider_track_id",key).eq("user_id",user.id)
+      : await supabase.from("user_library_items").upsert({user_id:user.id,provider_track_id:key,track_data:trackData},{onConflict:"user_id,provider_track_id"});
     if(result.error){
-      setLiked(old=>wasLiked?[...old,id]:old.filter(x=>x!==id));
+      setLiked(old=>wasLiked?[...old,key]:old.filter(x=>x!==key));
+      if(key.startsWith("youtube:")) setSavedRemoteTracks(old=>wasLiked?[...old,trackData as SearchTrack]:old.filter(x=>(x.videoId||x.id)!==key.slice(8)));
       Alert.alert("Library sync failed",result.error.message);
     }
   };
@@ -186,7 +202,7 @@ export default function Home() {
         <Animated.View style={{opacity:fade,transform:[{scale:fade.interpolate({inputRange:[0,1],outputRange:[.96,1]})}]}}>
           <View style={styles.vinylFrame}>
             <Animated.View style={{transform:[{rotate:rotate.interpolate({inputRange:[0,1],outputRange:["0deg","360deg"]})}]}}>
-              {artwork(Math.min(width-64,390))}
+              {remoteTrack?.thumbnail?<ImageBackground source={{uri:remoteTrack.thumbnail}} style={[styles.artwork,{width:Math.min(width-64,390),height:Math.min(width-64,390)}]} imageStyle={{borderRadius:12}}/>:artwork(Math.min(width-64,390))}
             </Animated.View>
           </View>
         </Animated.View>
@@ -195,7 +211,7 @@ export default function Home() {
             <Text style={styles.playerTitle}>{activeTitle}</Text>
             <Text style={styles.playerArtist}>{activeArtist}</Text>
           </View>
-          <Pressable onPress={()=>toggleLike(track.id)}><Ionicons name={liked.includes(track.id)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
+          <Pressable onPress={()=>toggleLike(remoteTrack?`youtube:${remoteTrack.videoId||remoteTrack.id}`:`demo:${track.id}`,remoteTrack||track)}><Ionicons name={liked.includes(remoteTrack?`youtube:${remoteTrack.videoId||remoteTrack.id}`:`demo:${track.id}`)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
         </View>
         <Pressable style={styles.progressTrack} onPress={(event:any)=>{if(audioStatus.duration>0){const ratio=Math.max(0,Math.min(1,event.nativeEvent.locationX/Math.max(1,width-52)));audioPlayer.seekTo(ratio*audioStatus.duration);}}}><View style={[styles.progressFill,{width:(liveProgress+"%") as DimensionValue}]}/><View style={[styles.progressDot,{left:(liveProgress+"%") as DimensionValue}]}/></Pressable>
         <View style={styles.timeRow}><Text style={styles.duration}>{formatTime(audioStatus.currentTime)}</Text><Text style={styles.duration}>{activeDuration}</Text></View>
@@ -263,16 +279,17 @@ export default function Home() {
       </ScrollView>}
       {tab==="Library"&&<ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Your Library</Text><Text style={styles.subheading}>Everything you want to come back to.</Text>
-        <Pressable style={styles.likedCard} onPress={()=>{if(liked.length){changeTrack(TRACKS.findIndex(t=>t.id===liked[0]));setFullPlayer(true)}}}><LinearGradient colors={["#1ED760","#0E7D43"]} style={styles.likedArt}><Ionicons name="heart" color="#071009" size={34}/></LinearGradient><View style={{flex:1}}><Text style={styles.likedTitle}>Liked Songs</Text><Text style={styles.songArtist}>{liked.length} tracks saved</Text></View><Ionicons name="play-circle" color={GREEN} size={32}/></Pressable>
+        <View style={styles.likedCard}><LinearGradient colors={["#1ED760","#0E7D43"]} style={styles.likedArt}><Ionicons name="heart" color="#071009" size={34}/></LinearGradient><View style={{flex:1}}><Text style={styles.likedTitle}>Liked Songs</Text><Text style={styles.songArtist}>{liked.length} tracks saved</Text></View></View>
         <Text style={styles.sectionTitle}>YOUR COLLECTION</Text>
-        {TRACKS.filter(t=>liked.includes(t.id)).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
+        {TRACKS.filter(t=>liked.includes(`demo:${t.id}`)).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
+        {savedRemoteTracks.map((item,index)=><Pressable key={item.videoId||item.id||index} style={styles.songRow} onPress={()=>playRemoteTrack(item)}><View style={[styles.exploreThumb,{backgroundColor:"#20392A"}]}><Ionicons name="musical-notes" color={GREEN} size={22}/></View><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/></Pressable>)}
         <Text style={[styles.sectionTitle,{marginTop:24}]}>RECENTLY PLAYED</Text>
         {TRACKS.slice(0,3).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
       </ScrollView>}
       </Animated.View>
       <View style={styles.bottomArea}>
         <Pressable style={styles.miniPlayer} onPress={()=>setFullPlayer(true)}>
-          {artwork(43)}
+          {remoteTrack?.thumbnail?<ImageBackground source={{uri:remoteTrack.thumbnail}} style={[styles.artwork,{width:43,height:43}]} imageStyle={{borderRadius:12}}/>:artwork(43)}
           <View style={{flex:1}}><Text style={styles.miniTitle} numberOfLines={1}>{activeTitle}</Text><Text style={styles.miniArtist} numberOfLines={1}>{activeArtist}</Text></View>
           <Pressable hitSlop={10} onPress={togglePlayback}><Ionicons name={(remoteTrack?audioStatus.playing:playing)?"pause":"play"} color="#fff" size={25}/></Pressable>
           <Pressable hitSlop={10} onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={21} style={{marginLeft:13}}/></Pressable>
