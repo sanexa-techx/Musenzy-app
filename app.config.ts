@@ -2,6 +2,8 @@ import type { ExpoConfig, ConfigContext } from "expo/config";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
+  name: config.name ?? "MUSENZY",
+  slug: config.slug ?? "musenzy",
   plugins: ["expo-router", ["expo-audio", { enableBackgroundPlayback: true }]],
   extra: {
     ...config.extra,
