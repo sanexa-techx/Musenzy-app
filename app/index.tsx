@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { Alert } from "react-native";
+import { searchTracks, SearchTrack } from "../lib/music-api";
 import {
   View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions,
   Animated, Easing, StatusBar, ImageBackground
@@ -29,6 +32,9 @@ export default function Home() {
   const [liked,setLiked] = useState<string[]>(["2"]);
   const [progress,setProgress] = useState(28);
   const [showQueue,setShowQueue] = useState(false);
+  const [remoteResults,setRemoteResults] = useState<SearchTrack[]>([]);
+  const [searching,setSearching] = useState(false);
+  const router = useRouter();
   const [shuffle,setShuffle] = useState(false);
   const [repeat,setRepeat] = useState(false);
   const fade = useRef(new Animated.Value(1)).current;
@@ -133,7 +139,7 @@ export default function Home() {
         <Text style={styles.brand}>MUSENZY</Text>
         <View style={{flex:1}}/>
         <Pressable style={styles.topIcon}><Ionicons name="notifications-outline" size={22} color="#EAF0EB"/></Pressable>
-        <View style={styles.avatar}><Text style={styles.avatarText}>S</Text></View>
+        <Pressable style={styles.avatar} onPress={()=>router.push("/auth")}><Text style={styles.avatarText}>S</Text></Pressable>
       </View>
       <Animated.View style={{flex:1,opacity:fade,transform:[{translateY:lift}]}}>
       {tab==="Home"&&<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
