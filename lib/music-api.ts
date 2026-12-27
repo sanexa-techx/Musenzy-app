@@ -1,5 +1,9 @@
 import { supabase } from "./supabase";
 
+export const MUSENZY_API_BASE_URL = (
+  process.env.EXPO_PUBLIC_MUSENZY_API_URL || "https://musenzy-api.onrender.com"
+).replace(/\/+$/, "");
+
 export type SearchTrack = {
   id?: string;
   title: string;
