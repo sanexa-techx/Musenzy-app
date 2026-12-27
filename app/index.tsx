@@ -6,6 +6,7 @@ import { searchTracks, SearchTrack } from "../lib/music-api";
 import { supabase } from "../lib/supabase";
 import {
   View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions,
+  type DimensionValue,
   Animated, Easing, StatusBar, ImageBackground
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -194,7 +195,7 @@ export default function Home() {
           </View>
           <Pressable onPress={()=>toggleLike(track.id)}><Ionicons name={liked.includes(track.id)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
         </View>
-        <Pressable style={styles.progressTrack} onPress={(event:any)=>{if(audioStatus.duration>0){const ratio=Math.max(0,Math.min(1,event.nativeEvent.locationX/Math.max(1,width-52)));audioPlayer.seekTo(ratio*audioStatus.duration);}}}><View style={[styles.progressFill,{width:liveProgress+"%"}]}/><View style={[styles.progressDot,{left:liveProgress+"%"}]}/></Pressable>
+        <Pressable style={styles.progressTrack} onPress={(event:any)=>{if(audioStatus.duration>0){const ratio=Math.max(0,Math.min(1,event.nativeEvent.locationX/Math.max(1,width-52)));audioPlayer.seekTo(ratio*audioStatus.duration);}}}><View style={[styles.progressFill,{width:(liveProgress+"%") as DimensionValue}]}/><View style={[styles.progressDot,{left:(liveProgress+"%") as DimensionValue}]}/></Pressable>
         <View style={styles.timeRow}><Text style={styles.duration}>{formatTime(audioStatus.currentTime)}</Text><Text style={styles.duration}>{activeDuration}</Text></View>
         <View style={styles.controls}>
           <Pressable onPress={()=>setShuffle(!shuffle)}><Ionicons name="shuffle" color={shuffle?GREEN:"#AAB4AC"} size={23}/></Pressable>
