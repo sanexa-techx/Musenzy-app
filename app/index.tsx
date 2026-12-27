@@ -94,7 +94,8 @@ export default function Home() {
       Animated.timing(fade,{toValue:0.35,duration:100,useNativeDriver:true}),
       Animated.timing(fade,{toValue:1,duration:300,useNativeDriver:true})
     ]).start();
-    if(remoteTrack){audioPlayer.pause();audioPlayer.clearLockScreenControls();setRemoteTrack(null);}\n    setCurrent((index+TRACKS.length)%TRACKS.length); setPlaying(false); setProgress(0);
+    if(remoteTrack){audioPlayer.pause();audioPlayer.clearLockScreenControls();setRemoteTrack(null);}
+    setCurrent((index+TRACKS.length)%TRACKS.length); setPlaying(false); setProgress(0);
   };
   const next=()=>changeTrack(current+1);
   const previous=()=>changeTrack(current-1);
