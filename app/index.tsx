@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { Alert } from "react-native";
+import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
 import { searchTracks, SearchTrack } from "../lib/music-api";
 import { supabase } from "../lib/supabase";
 import {
@@ -14,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 const { width, height } = Dimensions.get("window");
 const GREEN = "#1ED760";
 const BG = "#080B09";
+const formatTime = (seconds:number) => { if (!Number.isFinite(seconds) || seconds < 0) return "0:00"; return `${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,"0")}`; };
 type Track = { id: string; title: string; artist: string; album: string; duration: string; colors: [string,string,string]; art: string; tag: string };
 const TRACKS: Track[] = [
   { id:"1", title:"Husn", artist:"Anuv Jain", album:"Guitar & Dreams", duration:"3:37", colors:["#9C6C58","#382B37","#171D27"], art:"https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=900", tag:"INDIE LOVE" },
@@ -35,6 +37,10 @@ export default function Home() {
   const [showQueue,setShowQueue] = useState(false);
   const [remoteResults,setRemoteResults] = useState<SearchTrack[]>([]);
   const [searching,setSearching] = useState(false);
+  const [remoteTrack,setRemoteTrack] = useState<SearchTrack|null>(null);
+  const [streamLoading,setStreamLoading] = useState(false);
+  const audioPlayer = useAudioPlayer(null);
+  const audioStatus = useAudioPlayerStatus(audioPlayer);
   const router = useRouter();
   const [shuffle,setShuffle] = useState(false);
   const [repeat,setRepeat] = useState(false);
@@ -42,6 +48,11 @@ export default function Home() {
   const lift = useRef(new Animated.Value(16)).current;
   const rotate = useRef(new Animated.Value(0)).current;
   const track = TRACKS[current];
+  const activeTitle = remoteTrack?.title || track.title;
+  const activeArtist = remoteTrack?.artist || track.artist;
+  const activeAlbum = remoteTrack ? "Online search" : track.album;
+  const activeDuration = audioStatus.duration > 0 ? formatTime(audioStatus.duration) : track.duration;
+  const liveProgress = audioStatus.duration > 0 ? Math.min(100,audioStatus.currentTime/audioStatus.duration*100) : progress;
   const filtered = useMemo(()=>TRACKS.filter(t=>(t.title+" "+t.artist+" "+t.album).toLowerCase().includes(query.toLowerCase())),[query]);
 
   useEffect(()=>{
@@ -69,12 +80,12 @@ export default function Home() {
     }
     rotate.stopAnimation();
   },[playing]);
-  const changeTrack=(index:number)=>{
+  const playRemoteTrack = async (item:SearchTrack) => {\n    const id=item.videoId||item.id; if(!id){Alert.alert("Cannot play","This result has no video ID.");return;}\n    setStreamLoading(true);\n    try { const response=await fetch("https://musenzy-api.onrender.com/audio/"+encodeURIComponent(id)); if(!response.ok) throw new Error("Stream service returned HTTP "+response.status); const payload=await response.json(); const audioUrl=payload.audioUrl||payload.url||payload.streamUrl; if(typeof audioUrl!=="string"||!(audioUrl.startsWith("http://")||audioUrl.startsWith("https://"))) throw new Error("No playable audio URL was returned."); audioPlayer.replace({uri:audioUrl}); audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"}); setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play(); } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");} finally{setStreamLoading(false);}\n  };\n  const togglePlayback=()=>{ if(remoteTrack){ if(audioStatus.playing){audioPlayer.pause();setPlaying(false);}else{audioPlayer.play();setPlaying(true);} }else{setPlaying(!playing);} };\n  const changeTrack=(index:number)=>{
     Animated.sequence([
       Animated.timing(fade,{toValue:0.35,duration:100,useNativeDriver:true}),
       Animated.timing(fade,{toValue:1,duration:300,useNativeDriver:true})
     ]).start();
-    setCurrent((index+TRACKS.length)%TRACKS.length); setPlaying(true); setProgress(0);
+    if(remoteTrack){audioPlayer.pause();audioPlayer.clearLockScreenControls();setRemoteTrack(null);}\n    setCurrent((index+TRACKS.length)%TRACKS.length); setPlaying(false); setProgress(0);
   };
   const next=()=>changeTrack(current+1);
   const previous=()=>changeTrack(current-1);
@@ -138,7 +149,7 @@ export default function Home() {
       <LinearGradient colors={[track.colors[0]+"88","#101713",BG]} style={StyleSheet.absoluteFill}/>
       <View style={styles.playerHeader}>
         <Pressable onPress={()=>setFullPlayer(false)} style={styles.roundButton}><Ionicons name="chevron-down" color="#fff" size={24}/></Pressable>
-        <View style={{alignItems:"center"}}><Text style={styles.playerEyebrow}>NOW PLAYING</Text><Text style={styles.playerContext}>From • {track.album}</Text></View>
+        <View style={{alignItems:"center"}}><Text style={styles.playerEyebrow}>NOW PLAYING</Text><Text style={styles.playerContext}>From • {activeAlbum}</Text></View>
         <Pressable onPress={()=>setShowQueue(!showQueue)} style={styles.roundButton}><Ionicons name="list" color="#fff" size={23}/></Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.playerContent} showsVerticalScrollIndicator={false}>
@@ -156,12 +167,12 @@ export default function Home() {
           </View>
           <Pressable onPress={()=>toggleLike(track.id)}><Ionicons name={liked.includes(track.id)?"heart":"heart-outline"} color={GREEN} size={29}/></Pressable>
         </View>
-        <View style={styles.progressTrack}><View style={[styles.progressFill,{width:progress+"%"}]}/><View style={[styles.progressDot,{left:progress+"%"}]}/></View>
-        <View style={styles.timeRow}><Text style={styles.duration}>1:04</Text><Text style={styles.duration}>{track.duration}</Text></View>
+        <View style={styles.progressTrack}><View style={[styles.progressFill,{width:liveProgress+"%"}]}/><View style={[styles.progressDot,{left:liveProgress+"%"}]/></View>
+        <View style={styles.timeRow}><Text style={styles.duration}>{formatTime(audioStatus.currentTime)}</Text><Text style={styles.duration}>{activeDuration}</Text></View>
         <View style={styles.controls}>
           <Pressable onPress={()=>setShuffle(!shuffle)}><Ionicons name="shuffle" color={shuffle?GREEN:"#AAB4AC"} size={23}/></Pressable>
           <Pressable onPress={previous}><Ionicons name="play-skip-back" color="#fff" size={31}/></Pressable>
-          <Pressable onPress={()=>setPlaying(!playing)} style={styles.playButton}><Ionicons name={playing?"pause":"play"} color="#061009" size={31}/></Pressable>
+          <Pressable onPress={togglePlayback} style={styles.playButton}><Ionicons name={(remoteTrack?audioStatus.playing:playing)?"pause":"play"} color="#061009" size={31}/></Pressable>
           <Pressable onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={31}/></Pressable>
           <Pressable onPress={()=>setRepeat(!repeat)}><Ionicons name="repeat" color={repeat?GREEN:"#AAB4AC"} size={23}/></Pressable>
         </View>
@@ -208,7 +219,7 @@ export default function Home() {
         <View style={styles.searchBox}><Ionicons name="search" size={20} color="#99A69C"/><TextInput value={query} onChangeText={setQuery} placeholder="Songs, artists, albums..." placeholderTextColor="#78847B" style={styles.searchInput}/>{!!query&&<Pressable onPress={()=>setQuery("")}><Ionicons name="close-circle" color="#8C988F" size={19}/></Pressable>}</View>
         <Text style={styles.sectionTitle}>{query?"MATCHING TRACKS":"TRENDING SEARCHES"}</Text>
         {query.trim().length>=2&&<Text style={[styles.sectionTitle,{marginTop:18,marginBottom:8}]}>{searching?"SEARCHING ONLINE…":"ONLINE RESULTS"}</Text>}
-        {remoteResults.map((item,index)=><Pressable key={item.videoId||item.id||`${item.title}-${index}`} style={styles.songRow} onPress={()=>Alert.alert("Track found",`${item.title} — ${item.artist||"Unknown artist"}\\nPlayback connection is the next step.`)}>
+        {remoteResults.map((item,index)=><Pressable key={item.videoId||item.id||`${item.title}-${index}`} style={styles.songRow} onPress={()=>playRemoteTrack(item)}>
           <View style={[styles.exploreThumb,{width:54,height:54,backgroundColor:"#20392A"}]}><Ionicons name="musical-notes" color={GREEN} size={22}/></View>
           <View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}{item.duration?` • ${item.duration}`:""}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/>
         </Pressable>)}
@@ -232,10 +243,10 @@ export default function Home() {
       <View style={styles.bottomArea}>
         <Pressable style={styles.miniPlayer} onPress={()=>setFullPlayer(true)}>
           {artwork(43)}
-          <View style={{flex:1}}><Text style={styles.miniTitle} numberOfLines={1}>{track.title}</Text><Text style={styles.miniArtist} numberOfLines={1}>{track.artist}</Text></View>
-          <Pressable hitSlop={10} onPress={()=>setPlaying(!playing)}><Ionicons name={playing?"pause":"play"} color="#fff" size={25}/></Pressable>
+          <View style={{flex:1}}><Text style={styles.miniTitle} numberOfLines={1}>{activeTitle}</Text><Text style={styles.miniArtist} numberOfLines={1}>{activeArtist}</Text></View>
+          <Pressable hitSlop={10} onPress={togglePlayback}><Ionicons name={(remoteTrack?audioStatus.playing:playing)?"pause":"play"} color="#fff" size={25}/></Pressable>
           <Pressable hitSlop={10} onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={21} style={{marginLeft:13}}/></Pressable>
-          <View style={styles.miniProgress}><View style={[styles.miniProgressFill,{width:progress+"%"}]}/></View>
+          <View style={styles.miniProgress}><View style={[styles.miniProgressFill,{width:liveProgress+"%"}]}/></View>
         </Pressable>
         <View style={styles.tabBar}>
           {(["Home","Search","Explore","Library"] as Tab[]).map((name)=><Pressable key={name} style={styles.tab} onPress={()=>setTab(name)}><Ionicons name={({Home:"home",Search:"search",Explore:"compass",Library:"library"} as any)[name]} size={21} color={tab===name?GREEN:"#78847B"}/><Text style={[styles.tabText,tab===name&&{color:GREEN}]}>{name}</Text></Pressable>)}
