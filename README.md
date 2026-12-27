@@ -1,39 +1,66 @@
 # MUSENZY
 
-Premium music discovery and playback app built with Expo + React Native.
+MUSENZY is a dark, Spotify-inspired Android music discovery app built with Expo, React Native and TypeScript.
 
-## Mobile experience
-- Premium dark interface with electric-green identity
-- Home, Search, Explore and Library
-- Animated screen transitions and full-screen Now Playing artwork treatment
-- Mini-player, queue, shuffle/repeat UI and liked tracks
+## Current app experience
 
-## Backend foundation
-- Supabase Auth client configuration for persistent mobile sessions
-- PostgreSQL schema design with Row Level Security for profiles, catalogue, playlists, likes, history, settings and listening-together sessions
-- Supabase Edge Function `music-search` deployed with JWT verification
-- Search proxy routes to the existing MUSENZY search API
-- Mobile Supabase client uses a publishable key only
+- Home, Search, Explore and Library views in a single Expo Router screen.
+- Supabase email/password sign-up, sign-in and sign-out.
+- Supabase-backed saved demo-library items for authenticated users.
+- Remote music search through the `music-search` Supabase Edge Function.
+- Mini-player and full-screen player interface with queue and playback-control visuals.
 
-## Setup
-Copy `.env.example` to `.env` and set:
-- `EXPO_PUBLIC_SUPABASE_URL`
-- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+## Stack
 
-Install dependencies and run:
+- Expo SDK 54, React Native 0.81 and React 19
+- Expo Router 6
+- React Native Reanimated 4 with React Native Worklets
+- Supabase JS client with AsyncStorage session persistence
+- Supabase Edge Function for the MUSENZY search API proxy
+
+## Environment configuration
+
+Set these variables in the Expo/EAS project environment for both `preview` and `production`:
+
+- `EXPO_PUBLIC_SUPABASE_URL` — the Supabase project URL
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — the Supabase publishable key (never a service-role or secret key)
+
+For local development, copy `.env.example` to `.env` and supply the same values.
+
+The app deliberately does not commit a real key in `app.config.ts`. The mobile client uses only the publishable key. Do not put Supabase secret/service-role credentials in any `EXPO_PUBLIC_*` variable.
+
+## Install and run
+
 ```bash
 npm install
 npx expo start
 ```
 
 ## Android APK
+
 ```bash
 eas build --platform android --profile preview
 ```
-The preview profile is configured to produce an installable APK.
 
-## Database setup
-Review and run `supabase/schema.sql` in the Supabase SQL Editor. The connected database-management API currently reports a PostgreSQL authentication failure, so this schema has not yet been applied or verified.
+The `preview` profile is configured for an installable APK and Node.js 22.16.0.
 
-## Important limitations
-The current catalogue is demonstration data. The search Edge Function is deployed, but the mobile UI still needs authentication screens and live search wiring before it can call the JWT-protected endpoint. Playback, background audio, lyrics, user sync, and provider licensing remain separate implementation work. No service-role/secret key is included in the mobile app.
+## Supabase database
+
+Review `supabase/schema.sql` and apply it to the intended Supabase project using the Supabase SQL Editor. The schema includes profiles, catalogue tables, playlists, likes, listening history, settings, shared sessions and user library items.
+
+**Database status must be verified in the Supabase project.** A schema file in this repository does not mean the SQL has been applied successfully.
+
+## Search integration
+
+The mobile app invokes the `music-search` Edge Function. That function proxies requests to `https://musenzy-api.onrender.com/search` (or the `MUSENZY_SEARCH_API` function secret). Search returns metadata only.
+
+## Known implementation gaps
+
+- The player UI is currently a prototype. There is no integrated audio playback engine, seek/progress tracking, background audio service, Android media notification, or real stream playback.
+- Search results can be displayed but are not yet connected to playback.
+- Sleep timer and device selection controls are visual placeholders.
+- Demo catalogue items and recently played items are local demonstration data, not a complete server catalogue/history implementation.
+- Playlist CRUD, synchronized listening sessions, lyrics and audio-quality switching are not yet implemented end-to-end.
+- The Supabase SQL schema and Edge Function deployment/configuration must be verified against the live project before relying on backend features.
+
+The app should not be described as a complete music streaming service until these items are implemented and tested.
