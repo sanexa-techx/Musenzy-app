@@ -67,6 +67,8 @@ export default function Home() {
   const [offlineDownloads,setOfflineDownloads] = useState<OfflineTrack[]>([]);
   const [downloadingTrackId,setDownloadingTrackId] = useState<string|null>(null);
   const [streamLoading,setStreamLoading] = useState(false);
+  const [sleepTimerMinutes,setSleepTimerMinutes] = useState<number|null>(null);
+  const sleepTimerRef = useRef<ReturnType<typeof setTimeout>|null>(null);
   const audioPlayer = useAudioPlayer(null);
   const audioStatus = useAudioPlayerStatus(audioPlayer);
   const router = useRouter();
@@ -104,7 +106,29 @@ export default function Home() {
 
   useEffect(()=>{
     setAudioModeAsync({playsInSilentMode:true,shouldPlayInBackground:true,interruptionMode:"doNotMix"}).catch(error=>console.warn("Audio session setup failed",error));
+    return ()=>{if(sleepTimerRef.current)clearTimeout(sleepTimerRef.current);};
   },[]);
+  useEffect(()=>{if(remoteTrack)setPlaying(audioStatus.playing);},[audioStatus.playing,remoteTrack]);
+  const configureSleepTimer=(minutes:number|null)=>{
+    if(sleepTimerRef.current){clearTimeout(sleepTimerRef.current);sleepTimerRef.current=null;}
+    setSleepTimerMinutes(minutes);
+    if(minutes===null){Alert.alert("Sleep timer cancelled","Playback will no longer stop automatically.");return;}
+    sleepTimerRef.current=setTimeout(()=>{
+      audioPlayer.pause();
+      setPlaying(false);
+      setSleepTimerMinutes(null);
+      sleepTimerRef.current=null;
+      Alert.alert("Sleep timer finished","Playback has been paused.");
+    },minutes*60*1000);
+    Alert.alert("Sleep timer set",`Playback will stop in ${minutes} minutes.`);
+  };
+  const openSleepTimer=()=>Alert.alert("Sleep timer","Choose when MUSENZY should pause playback.",[
+    {text:"15 minutes",onPress:()=>configureSleepTimer(15)},
+    {text:"30 minutes",onPress:()=>configureSleepTimer(30)},
+    {text:"60 minutes",onPress:()=>configureSleepTimer(60)},
+    ...(sleepTimerMinutes!==null?[{text:"Cancel timer",style:"destructive" as const,onPress:()=>configureSleepTimer(null)}]:[]),
+    {text:"Close",style:"cancel" as const}
+  ]);
   useEffect(()=>{
     if(tab!=="Search" || query.trim().length<2){ setRemoteResults([]); setSearching(false); return; }
     let active=true;
@@ -302,8 +326,8 @@ export default function Home() {
         </View>
         <View style={styles.playerTools}>
           <Pressable style={styles.tool} onPress={()=>setShowQueue(!showQueue)}><Ionicons name="list" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Queue</Text></Pressable>
-          <Pressable style={styles.tool}><Ionicons name="phone-portrait-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Devices</Text></Pressable>
-          <Pressable style={styles.tool}><Ionicons name="timer-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Sleep timer</Text></Pressable>
+          <Pressable style={styles.tool} onPress={()=>Alert.alert("Playback device","MUSENZY currently plays on this device. External device casting is not available yet.")}><Ionicons name="phone-portrait-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Devices</Text></Pressable>
+          <Pressable style={styles.tool} onPress={openSleepTimer}><Ionicons name="timer-outline" color={sleepTimerMinutes!==null?GREEN:"#AAB4AC"} size={18}/><Text style={styles.toolText}>{sleepTimerMinutes!==null?`Sleep ${sleepTimerMinutes}m`:"Sleep timer"}</Text></Pressable>
           <Pressable style={styles.tool} onPress={downloadCurrentTrack} disabled={Boolean(downloadingTrackId)}><Ionicons name={downloadingTrackId?"cloud-download":"download-outline"} color={downloadingTrackId?GREEN:"#AAB4AC"} size={18}/><Text style={styles.toolText}>{downloadingTrackId?"Saving…":"Download"}</Text></Pressable>
         </View>
         {showQueue&&<View style={styles.queuePanel}><Text style={styles.sectionTitle}>UP NEXT</Text>{remoteResults.length?remoteResults.map((item,i)=><Pressable key={item.videoId||item.id||i} onPress={()=>playRemoteTrack(item)} style={styles.queueRow}><Text style={styles.queueIndex}>{i+1}</Text><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-outline" color={GREEN}/></Pressable>):<Text style={styles.empty}>Search and play a track to build your queue.</Text>}</View>}
