@@ -169,7 +169,7 @@ export default function Home() {
       setOfflineDownloads(remaining);
     }catch(error){Alert.alert("Could not remove download",error instanceof Error?error.message:"Please try again.");}
   };
-  const togglePlayback=()=>{ if(remoteTrack){ if(audioStatus.playing){audioPlayer.pause();setPlaying(false);}else{audioPlayer.play();setPlaying(true);} }else{setPlaying(!playing);} };
+  const togglePlayback=()=>{ if(!remoteTrack){Alert.alert("Choose a playable track","Search results from Audius or the authorised MUSENZY catalogue can be played here.");return;} if(audioStatus.playing){audioPlayer.pause();setPlaying(false);}else{audioPlayer.play();setPlaying(true);} };
   const changeTrack=(index:number)=>{
     Animated.sequence([
       Animated.timing(fade,{toValue:0.35,duration:100,useNativeDriver:true}),
@@ -185,7 +185,7 @@ export default function Home() {
       playRemoteTrack(remoteResults[target]);
       return;
     }
-    changeTrack(current+1);
+    Alert.alert("Queue unavailable","Play a track from Search to build a real playback queue.");
   };
   const previous=()=>{
     if(remoteTrack && remoteResults.length){
@@ -195,7 +195,7 @@ export default function Home() {
       playRemoteTrack(remoteResults[target]);
       return;
     }
-    changeTrack(current-1);
+    Alert.alert("Queue unavailable","Play a track from Search to build a real playback queue.");
   };
   useEffect(()=>{
     if (!isSupabaseConfigured) return;
@@ -256,16 +256,15 @@ export default function Home() {
       <View style={styles.artBottom}><Text style={[styles.artSmall,{fontSize:size*.025}]}>MUSIC FOR THE MOMENT</Text></View>
     </LinearGradient>
   );
-  const SongRow=({item,index}:{item:Track,index:number})=>(
-    <Pressable style={styles.songRow} onPress={()=>{changeTrack(index);setFullPlayer(true);}}>
+  const openTrackSearch=(item:Track)=>{setQuery(`${item.title} ${item.artist}`);navigateTab("Search");setFullPlayer(false);};
+  const SongRow=({item}:{item:Track,index:number})=>(
+    <Pressable style={styles.songRow} onPress={()=>openTrackSearch(item)}>
       {artwork(54)}
       <View style={{flex:1}}>
-        <Text style={[styles.songTitle,item.id===track.id&&playing&&{color:GREEN}]} numberOfLines={1}>{item.title}</Text>
-        <Text style={styles.songArtist} numberOfLines={1}>{item.artist}</Text>
+        <Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text>
+        <Text style={styles.songArtist} numberOfLines={1}>{item.artist} · Search to play</Text>
       </View>
-      <Pressable hitSlop={10} onPress={()=>toggleLike(`demo:${item.id}`,item)}><Ionicons name={liked.includes(`demo:${item.id}`)?"heart":"heart-outline"} size={20} color={liked.includes(`demo:${item.id}`)?GREEN:"#8D9990"}/></Pressable>
-      <Text style={styles.duration}>{item.duration}</Text>
-      <Pressable hitSlop={10} onPress={()=>{changeTrack(index);setFullPlayer(true);}}><Ionicons name="ellipsis-horizontal" color="#A5B0A8" size={20}/></Pressable>
+      <Ionicons name="search" color={GREEN} size={19}/>
     </Pressable>
   );
 
@@ -307,7 +306,7 @@ export default function Home() {
           <Pressable style={styles.tool}><Ionicons name="timer-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Sleep timer</Text></Pressable>
           <Pressable style={styles.tool} onPress={downloadCurrentTrack} disabled={Boolean(downloadingTrackId)}><Ionicons name={downloadingTrackId?"cloud-download":"download-outline"} color={downloadingTrackId?GREEN:"#AAB4AC"} size={18}/><Text style={styles.toolText}>{downloadingTrackId?"Saving…":"Download"}</Text></Pressable>
         </View>
-        {showQueue&&<View style={styles.queuePanel}><Text style={styles.sectionTitle}>UP NEXT</Text>{TRACKS.map((t,i)=><Pressable key={t.id} onPress={()=>changeTrack(i)} style={styles.queueRow}><Text style={styles.queueIndex}>{i+1}</Text><View style={{flex:1}}><Text style={styles.songTitle}>{t.title}</Text><Text style={styles.songArtist}>{t.artist}</Text></View><Ionicons name="play-outline" color={GREEN}/></Pressable>)}</View>}
+        {showQueue&&<View style={styles.queuePanel}><Text style={styles.sectionTitle}>UP NEXT</Text>{remoteResults.length?remoteResults.map((item,i)=><Pressable key={item.videoId||item.id||i} onPress={()=>playRemoteTrack(item)} style={styles.queueRow}><Text style={styles.queueIndex}>{i+1}</Text><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-outline" color={GREEN}/></Pressable>):<Text style={styles.empty}>Search and play a track to build your queue.</Text>}</View>}
       </ScrollView>
     </SafeAreaView>
   );
@@ -358,8 +357,8 @@ export default function Home() {
       </ScrollView>}
       {tab==="Explore"&&<ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Explore</Text><Text style={styles.subheading}>Curated for every version of you.</Text>
-        <LinearGradient colors={["#62444C","#322B3B"]} style={styles.exploreFeature}><Text style={styles.heroLabel}>EDITOR'S PICK</Text><Text style={styles.exploreTitle}>The art of{ "\n" }falling in love.</Text><Text style={styles.heroSub}>A collection for the soft-hearted.</Text><Pressable onPress={()=>{changeTrack(1);setFullPlayer(true)}}><Text style={styles.seeAll}>LISTEN NOW ↗</Text></Pressable></LinearGradient>
-        {["Romance, reimagined","Indie discoveries","Late-night atmosphere","The new classics"].map((x,i)=><Pressable key={x} onPress={()=>{changeTrack(i);setFullPlayer(true)}} style={styles.exploreRow}><View style={[styles.exploreThumb,{backgroundColor:TRACKS[i].colors[0]}]}><Ionicons name={["heart","sparkles","moon","radio"][i] as any} color="#fff" size={22}/></View><View style={{flex:1}}><Text style={styles.songTitle}>{x}</Text><Text style={styles.songArtist}>A MUSENZY COLLECTION</Text></View><Ionicons name="chevron-forward" color="#A0AAA2"/></Pressable>)}
+        <LinearGradient colors={["#62444C","#322B3B"]} style={styles.exploreFeature}><Text style={styles.heroLabel}>EDITOR'S PICK</Text><Text style={styles.exploreTitle}>The art of{ "\n" }falling in love.</Text><Text style={styles.heroSub}>A collection for the soft-hearted.</Text><Pressable onPress={()=>{setQuery("romantic songs");navigateTab("Search");}}><Text style={styles.seeAll}>FIND TRACKS ↗</Text></Pressable></LinearGradient>
+        {["Romance, reimagined","Indie discoveries","Late-night atmosphere","The new classics"].map((x,i)=><Pressable key={x} onPress={()=>{setQuery(["romantic songs","indie discoveries","late night songs","new classics"][i]);navigateTab("Search");}} style={styles.exploreRow}><View style={[styles.exploreThumb,{backgroundColor:TRACKS[i].colors[0]}]}><Ionicons name={["heart","sparkles","moon","radio"][i] as any} color="#fff" size={22}/></View><View style={{flex:1}}><Text style={styles.songTitle}>{x}</Text><Text style={styles.songArtist}>A MUSENZY COLLECTION</Text></View><Ionicons name="chevron-forward" color="#A0AAA2"/></Pressable>)}
       </ScrollView>}
       {tab==="Library"&&<ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Your Library</Text><Text style={styles.subheading}>Everything you want to come back to.</Text>
@@ -380,13 +379,13 @@ export default function Home() {
       </ScrollView>}
       </Animated.View>
       <View style={styles.bottomArea}>
-        <Pressable style={styles.miniPlayer} onPress={()=>setFullPlayer(true)}>
+        {remoteTrack&&<Pressable style={styles.miniPlayer} onPress={()=>setFullPlayer(true)}>
           {remoteTrack?.thumbnail?<RemoteArtwork item={remoteTrack} size={43}/>:artwork(43)}
           <View style={{flex:1}}><Text style={styles.miniTitle} numberOfLines={1}>{activeTitle}</Text><Text style={styles.miniArtist} numberOfLines={1}>{activeArtist}</Text></View>
           <Pressable hitSlop={10} onPress={togglePlayback}><Ionicons name={(remoteTrack?audioStatus.playing:playing)?"pause":"play"} color="#fff" size={25}/></Pressable>
           <Pressable hitSlop={10} onPress={next}><Ionicons name="play-skip-forward" color="#fff" size={21} style={{marginLeft:13}}/></Pressable>
           <View style={styles.miniProgress}><View style={[styles.miniProgressFill,{width:(liveProgress+"%") as DimensionValue}]}/></View>
-        </Pressable>
+        </Pressable>}
         <View style={styles.tabBar}>
           {(["Home","Search","Explore","Library"] as Tab[]).map((name)=><Pressable key={name} style={styles.tab} onPress={()=>navigateTab(name)}><Ionicons name={({Home:"home",Search:"search",Explore:"compass",Library:"library"} as any)[name]} size={21} color={tab===name?GREEN:"#78847B"}/><Text style={[styles.tabText,tab===name&&{color:GREEN}]}>{name}</Text></Pressable>)}
         </View>
