@@ -214,7 +214,7 @@ export default function Home() {
       supabase.from("user_library_items").select("provider_track_id,track_data").then(({data,error})=>{
         if(!error && data) {
           setLiked(data.map(row=>row.provider_track_id));
-          setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("audius:") || row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
+          setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("audius:") || row.provider_track_id.startsWith("youtube:") || row.provider_track_id.startsWith("catalog:")).map(row=>row.track_data as SearchTrack));
         }
       });
     }});
