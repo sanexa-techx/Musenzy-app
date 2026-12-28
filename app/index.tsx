@@ -110,7 +110,7 @@ export default function Home() {
     let active=true;
     const timer=setTimeout(async()=>{
       setSearching(true);
-      try { const results=await searchTracks(query); if(active) setRemoteResults(results); }
+      try { const results=await searchTracks(query); if(active) setRemoteResults(results.filter(item=>String(item.source||"").toLowerCase()!=="youtube")); }
       catch(error){ if(active) Alert.alert("Music search unavailable", error instanceof Error ? error.message : "Please try again."); }
       finally { if(active) setSearching(false); }
     },450);

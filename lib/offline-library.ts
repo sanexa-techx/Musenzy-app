@@ -40,7 +40,8 @@ export async function downloadCatalogueTrack(item: SearchTrack, apiBaseUrl: stri
   if (!directory.exists) directory.create();
   const file = await File.downloadFileAsync(
     `${apiBaseUrl}/download/${encodeURIComponent(id)}`,
-    directory
+    directory,
+    { idempotent: true }
   );
   if (!file.exists || file.size <= 0) {
     if (file.exists) file.delete();
