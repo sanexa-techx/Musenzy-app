@@ -57,7 +57,7 @@ export default function Home() {
   const [current,setCurrent] = useState(0);
   const [playing,setPlaying] = useState(false);
   const [fullPlayer,setFullPlayer] = useState(false);
-  const [liked,setLiked] = useState<string[]>(["demo:2"]);
+  const [liked,setLiked] = useState<string[]>([]);
   const [progress,setProgress] = useState(28);
   const [showQueue,setShowQueue] = useState(false);
   const [remoteResults,setRemoteResults] = useState<SearchTrack[]>([]);
@@ -81,8 +81,8 @@ export default function Home() {
   const activeTitle = remoteTrack?.title || track.title;
   const activeArtist = remoteTrack?.artist || track.artist;
   const activeAlbum = remoteTrack ? "Online search" : track.album;
-  const activeDuration = audioStatus.duration > 0 ? formatTime(audioStatus.duration) : track.duration;
-  const liveProgress = audioStatus.duration > 0 ? Math.min(100,audioStatus.currentTime/audioStatus.duration*100) : progress;
+  const activeDuration = audioStatus.duration > 0 ? formatTime(audioStatus.duration) : remoteTrack?.duration ? formatTime(Number(remoteTrack.duration)) : "--:--";
+  const liveProgress = audioStatus.duration > 0 ? Math.min(100,audioStatus.currentTime/audioStatus.duration*100) : remoteTrack ? 0 : progress;
   const filtered = useMemo(()=>TRACKS.filter(t=>(t.title+" "+t.artist+" "+t.album).toLowerCase().includes(query.toLowerCase())),[query]);
 
   useFocusEffect(useCallback(() => {
@@ -187,7 +187,7 @@ export default function Home() {
     const id=item.videoId||item.id||"";
     try{
       if(remoteTrack && (remoteTrack.videoId||remoteTrack.id)===id){
-        audioPlayer.pause(); audioPlayer.clearLockScreenControls(); setRemoteTrack(null); setPlaying(false);
+        audioPlayer.pause(); audioPlayer.clearLockScreenControls(); setRemoteTrack(null); setPlaying(false); setFullPlayer(false);
       }
       const remaining=await removeOfflineCatalogueTrack(id);
       setOfflineDownloads(remaining);
