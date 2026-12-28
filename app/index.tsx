@@ -3,6 +3,7 @@ import { useRouter, useFocusEffect } from "expo-router";
 import { Alert, BackHandler } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
 import { searchTracks, SearchTrack, MUSENZY_API_BASE_URL } from "../lib/music-api";
+import { downloadCatalogueTrack, listOfflineTracks, removeOfflineCatalogueTrack, type OfflineTrack } from "../lib/offline-library";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import {
   View, Text, ScrollView, Pressable, TextInput, StyleSheet, Dimensions, Image,
@@ -27,9 +28,14 @@ const TRACKS: Track[] = [
 ];
 
 type Tab = "Home" | "Search" | "Explore" | "Library";
-const remoteLibraryKey = (item: SearchTrack) => `${String(item.source || "").toLowerCase() === "youtube" ? "youtube" : "audius"}:${item.videoId || item.id || ""}`;
-const isRemoteLibraryKey = (key: string) => key.startsWith("audius:") || key.startsWith("youtube:");
-const remoteLibraryId = (key: string) => key.replace(/^(?:audius:|youtube:)/, "");
+const remoteLibraryKey = (item: SearchTrack) => {
+  const id = item.videoId || item.id || "";
+  if (String(item.source || "").toLowerCase() === "youtube") return `youtube:${id}`;
+  if (String(item.source || "").toLowerCase() === "musenzy" || id.startsWith("cat_")) return `catalog:${id}`;
+  return `audius:${id}`;
+};
+const isRemoteLibraryKey = (key: string) => key.startsWith("audius:") || key.startsWith("youtube:") || key.startsWith("catalog:");
+const remoteLibraryId = (key: string) => key.replace(/^(?:audius:|youtube:|catalog:)/, "");
 
 function RemoteArtwork({ item, size = 54 }: { item: SearchTrack; size?: number }) {
   const candidates = item.thumbnailCandidates?.length ? item.thumbnailCandidates : item.thumbnail ? [item.thumbnail] : [];
@@ -58,6 +64,8 @@ export default function Home() {
   const [searching,setSearching] = useState(false);
   const [remoteTrack,setRemoteTrack] = useState<SearchTrack|null>(null);
   const [savedRemoteTracks,setSavedRemoteTracks] = useState<SearchTrack[]>([]);
+  const [offlineDownloads,setOfflineDownloads] = useState<OfflineTrack[]>([]);
+  const [downloadingTrackId,setDownloadingTrackId] = useState<string|null>(null);
   const [streamLoading,setStreamLoading] = useState(false);
   const audioPlayer = useAudioPlayer(null);
   const audioStatus = useAudioPlayerStatus(audioPlayer);
@@ -89,6 +97,12 @@ export default function Home() {
   }, [showQueue, fullPlayer, query, router]));
 
   useEffect(()=>{
+    let active=true;
+    listOfflineTracks().then(items=>{if(active)setOfflineDownloads(items);}).catch(error=>console.warn("Offline library load failed",error));
+    return ()=>{active=false;};
+  },[]);
+
+  useEffect(()=>{
     setAudioModeAsync({playsInSilentMode:true,shouldPlayInBackground:true,interruptionMode:"doNotMix"}).catch(error=>console.warn("Audio session setup failed",error));
   },[]);
   useEffect(()=>{
@@ -117,14 +131,43 @@ export default function Home() {
     rotate.stopAnimation();
   },[playing]);
   const playRemoteTrack = async (item:SearchTrack) => {
-    const id=item.videoId||item.id; if(!id){Alert.alert("Cannot play","This result has no video ID.");return;}
+    const id=item.videoId||item.id;
+    if(!id){Alert.alert("Cannot play","This result has no track ID.");return;}
     if (String(item.source || "").toLowerCase() === "youtube" || String(id).startsWith("yt:")) {
-      const videoId = String(id).replace(/^yt:/, "");
-      router.push({ pathname: "/youtube-player", params: { videoId, title: item.title, artist: item.artist || "YouTube" } });
+      Alert.alert("Native playback unavailable","YouTube does not provide a supported native audio stream here. Choose an Audius track or an authorized MUSENZY catalogue track instead.");
       return;
     }
     setStreamLoading(true);
-    try { const streamUrl=`${MUSENZY_API_BASE_URL}/stream/${encodeURIComponent(id)}`; audioPlayer.replace({uri:streamUrl}); audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"}); setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play(); } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");} finally{setStreamLoading(false);}
+    try {
+      const offline=offlineDownloads.find(saved=>(saved.videoId||saved.id)===id);
+      const streamUrl=offline?.localUri || `${MUSENZY_API_BASE_URL}/stream/${encodeURIComponent(id)}`;
+      audioPlayer.replace({uri:streamUrl});
+      audioPlayer.setActiveForLockScreen(true,{title:item.title,artist:item.artist||"Unknown artist",albumTitle:"MUSENZY"});
+      setRemoteTrack(item); setPlaying(true); setFullPlayer(true); audioPlayer.play();
+    } catch(error){Alert.alert("Playback unavailable",error instanceof Error?error.message:"Unable to start playback.");}
+    finally{setStreamLoading(false);}
+  };
+  const downloadCurrentTrack=async()=>{
+    if(!remoteTrack){Alert.alert("Download unavailable","Choose a catalogue track first.");return;}
+    const id=remoteTrack.videoId||remoteTrack.id||"";
+    if(!id.startsWith("cat_")){Alert.alert("Download unavailable","Offline downloads are available only for catalogue tracks with an explicit download licence.");return;}
+    setDownloadingTrackId(id);
+    try{
+      const saved=await downloadCatalogueTrack(remoteTrack,MUSENZY_API_BASE_URL);
+      setOfflineDownloads(old=>[saved,...old.filter(item=>(item.videoId||item.id)!==id)]);
+      Alert.alert("Downloaded","This track is now available offline on this device.");
+    }catch(error){Alert.alert("Download failed",error instanceof Error?error.message:"This track may not permit offline downloads.");}
+    finally{setDownloadingTrackId(null);}
+  };
+  const removeDownloadedTrack=async(item:OfflineTrack)=>{
+    const id=item.videoId||item.id||"";
+    try{
+      if(remoteTrack && (remoteTrack.videoId||remoteTrack.id)===id){
+        audioPlayer.pause(); audioPlayer.clearLockScreenControls(); setRemoteTrack(null); setPlaying(false);
+      }
+      const remaining=await removeOfflineCatalogueTrack(id);
+      setOfflineDownloads(remaining);
+    }catch(error){Alert.alert("Could not remove download",error instanceof Error?error.message:"Please try again.");}
   };
   const togglePlayback=()=>{ if(remoteTrack){ if(audioStatus.playing){audioPlayer.pause();setPlaying(false);}else{audioPlayer.play();setPlaying(true);} }else{setPlaying(!playing);} };
   const changeTrack=(index:number)=>{
@@ -164,7 +207,7 @@ export default function Home() {
       if(error){ console.warn("Could not load saved library",error.message); return; }
       if(active && data) {
         setLiked(data.map(row=>row.provider_track_id));
-        setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("audius:") || row.provider_track_id.startsWith("youtube:")).map(row=>row.track_data as SearchTrack));
+        setSavedRemoteTracks(data.filter(row=>row.provider_track_id.startsWith("audius:") || row.provider_track_id.startsWith("youtube:") || row.provider_track_id.startsWith("catalog:")).map(row=>row.track_data as SearchTrack));
       }
     })();
     const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{ if(active) {
@@ -262,6 +305,7 @@ export default function Home() {
           <Pressable style={styles.tool} onPress={()=>setShowQueue(!showQueue)}><Ionicons name="list" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Queue</Text></Pressable>
           <Pressable style={styles.tool}><Ionicons name="phone-portrait-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Devices</Text></Pressable>
           <Pressable style={styles.tool}><Ionicons name="timer-outline" color="#AAB4AC" size={18}/><Text style={styles.toolText}>Sleep timer</Text></Pressable>
+          <Pressable style={styles.tool} onPress={downloadCurrentTrack} disabled={Boolean(downloadingTrackId)}><Ionicons name={downloadingTrackId?"cloud-download":"download-outline"} color={downloadingTrackId?GREEN:"#AAB4AC"} size={18}/><Text style={styles.toolText}>{downloadingTrackId?"Saving…":"Download"}</Text></Pressable>
         </View>
         {showQueue&&<View style={styles.queuePanel}><Text style={styles.sectionTitle}>UP NEXT</Text>{TRACKS.map((t,i)=><Pressable key={t.id} onPress={()=>changeTrack(i)} style={styles.queueRow}><Text style={styles.queueIndex}>{i+1}</Text><View style={{flex:1}}><Text style={styles.songTitle}>{t.title}</Text><Text style={styles.songArtist}>{t.artist}</Text></View><Ionicons name="play-outline" color={GREEN}/></Pressable>)}</View>}
       </ScrollView>
@@ -323,6 +367,14 @@ export default function Home() {
         <Text style={styles.sectionTitle}>YOUR COLLECTION</Text>
         {TRACKS.filter(t=>liked.includes(`demo:${t.id}`)).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
         {savedRemoteTracks.map((item,index)=><Pressable key={item.videoId||item.id||index} style={styles.songRow} onPress={()=>playRemoteTrack(item)}><RemoteArtwork item={item}/><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/></Pressable>)}
+        <Text style={[styles.sectionTitle,{marginTop:24,marginBottom:8}]}>OFFLINE DOWNLOADS</Text>
+        {offlineDownloads.map((item,index)=><View key={item.videoId||item.id||index} style={styles.songRow}>
+          <Pressable style={{flex:1,flexDirection:"row",alignItems:"center",gap:12}} onPress={()=>playRemoteTrack(item)}>
+            <RemoteArtwork item={item} size={48}/><View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"} · On this device</Text></View>
+          </Pressable>
+          <Pressable hitSlop={10} onPress={()=>removeDownloadedTrack(item)}><Ionicons name="trash-outline" color="#AAB4AC" size={19}/></Pressable>
+        </View>)}
+        {!offlineDownloads.length&&<Text style={styles.empty}>No offline tracks yet. Download a licensed catalogue track from the player.</Text>}
         <Text style={[styles.sectionTitle,{marginTop:24}]}>RECENTLY PLAYED</Text>
         {TRACKS.slice(0,3).map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
       </ScrollView>}
