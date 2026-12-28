@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useFocusEffect } from "expo-router";
-import { Alert, BackHandler } from "react-native";
+import { Alert, BackHandler, Linking } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
 import { searchTracks, SearchTrack, MUSENZY_API_BASE_URL } from "../lib/music-api";
 import { downloadCatalogueTrack, listOfflineTracks, removeOfflineCatalogueTrack, type OfflineTrack } from "../lib/offline-library";
@@ -134,7 +134,7 @@ export default function Home() {
     let active=true;
     const timer=setTimeout(async()=>{
       setSearching(true);
-      try { const results=await searchTracks(query); if(active) setRemoteResults(results.filter(item=>String(item.source||"").toLowerCase()!=="youtube")); }
+      try { const results=await searchTracks(query); if(active) setRemoteResults(results); }
       catch(error){ if(active) Alert.alert("Music search unavailable", error instanceof Error ? error.message : "Please try again."); }
       finally { if(active) setSearching(false); }
     },450);
@@ -158,7 +158,16 @@ export default function Home() {
     const id=item.videoId||item.id;
     if(!id){Alert.alert("Cannot play","This result has no track ID.");return;}
     if (String(item.source || "").toLowerCase() === "youtube" || String(id).startsWith("yt:")) {
-      Alert.alert("Native playback unavailable","YouTube does not provide a supported native audio stream here. Choose an Audius track or an authorized MUSENZY catalogue track instead.");
+      const videoId = String(item.videoId || id).replace(/^yt:/, "");
+      if (!/^[A-Za-z0-9_-]{6,}$/.test(videoId)) {
+        Alert.alert("YouTube link unavailable", "This result does not contain a valid YouTube video ID.");
+        return;
+      }
+      try {
+        await Linking.openURL("https://www.youtube.com/watch?v=" + encodeURIComponent(videoId));
+      } catch {
+        Alert.alert("Could not open YouTube", "Install or enable YouTube, or open the link in a browser.");
+      }
       return;
     }
     setStreamLoading(true);
@@ -374,7 +383,7 @@ export default function Home() {
         {query.trim().length>=2&&<Text style={[styles.sectionTitle,{marginTop:18,marginBottom:8}]}>{searching?"SEARCHING ONLINE…":"ONLINE RESULTS"}</Text>}
         {remoteResults.map((item,index)=><Pressable key={item.videoId||item.id||`${item.title}-${index}`} style={styles.songRow} onPress={()=>playRemoteTrack(item)}>
           <RemoteArtwork item={item} size={54}/>
-          <View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}{item.duration?` • ${item.duration}`:""}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/>
+          <View style={{flex:1}}><Text style={styles.songTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.songArtist} numberOfLines={1}>{item.artist||"Unknown artist"}{item.duration?` • ${item.duration}`:""}{String(item.source||"").toLowerCase()==="youtube"?" • YOUTUBE":""}</Text></View><Ionicons name="play-circle-outline" color={GREEN} size={24}/>
         </Pressable>)}
         {filtered.map(item=><SongRow key={item.id} item={item} index={TRACKS.findIndex(t=>t.id===item.id)}/>)}
         {!filtered.length&&!remoteResults.length&&!searching&&<Text style={styles.empty}>No matches yet. Try another search.</Text>}
